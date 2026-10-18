@@ -5,7 +5,7 @@ services:
     image: node:22-bookworm-slim
     init: true
     ports:
-      - '4000:3000'
+      - '127.0.0.1:4000:3000'
     env_file:
       - .env.local
     environment:

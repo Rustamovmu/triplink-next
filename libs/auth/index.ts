@@ -134,7 +134,8 @@ export function restoreSession(force = false): Promise<void> {
 			else {
 				sessionVar('error');
 				sessionErrorVar(
-					error instanceof AuthRequestError && error.code === 'BROWSER_UNSUPPORTED'
+					error instanceof AuthRequestError &&
+						['BROWSER_UNSUPPORTED', 'HTTPS_REQUIRED', 'API_ORIGIN_MISMATCH'].includes(error.code)
 						? error.message
 						: 'Unable to restore your session. Please retry.',
 				);

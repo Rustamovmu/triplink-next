@@ -505,3 +505,93 @@ test('an expired operation is never replayed under a newly signed-in session', a
 		ctx.cleanup();
 	}
 });
+
+test('insecure or missing-crypto contexts reject cleanly before initialization and credential requests', async () => {
+	const ctx = environment();
+	try {
+		for (const code of ['HTTPS_REQUIRED', 'BROWSER_UNSUPPORTED']) {
+			window.isSecureContext = code !== 'HTTPS_REQUIRED';
+			Object.defineProperty(global, 'crypto', { configurable: true, value: {} });
+			const tab = ctx.create();
+			assert.doesNotThrow(() => tab.runtime.startAuthRuntime());
+			await assert.rejects(tab.runtime.refreshAccessToken(), (error) => error.code === code);
+			await assert.rejects(
+				tab.runtime.credentialFetch('http://localhost:3007/graphql', { method: 'POST' }, 'login'),
+				(error) => error.code === code,
+			);
+			assert.equal(ctx.calls.length, 0);
+			assert.equal(ctx.values.has('triplink:auth-version'), false);
+			assert.equal(ctx.invalidations, 0);
+		}
+	} finally {
+		ctx.cleanup();
+	}
+});
+
+test('loopback API configuration rejects a different frontend hostname before sending credentials', async () => {
+	const ctx = environment();
+	try {
+		window.location = { hostname: '127.0.0.1' };
+		const tab = ctx.create();
+		await assert.rejects(tab.runtime.refreshAccessToken(), (error) => error.code === 'API_ORIGIN_MISMATCH');
+		window.location = { hostname: 'triplink.example' };
+		await assert.rejects(
+			tab.runtime.credentialFetch('http://localhost:3007/graphql', { method: 'POST' }, 'login'),
+			(error) => error.code === 'API_ORIGIN_MISMATCH',
+		);
+		assert.equal(ctx.calls.length, 0);
+		window.location = { hostname: 'localhost' };
+		await tab.runtime.refreshAccessToken();
+		assert.equal(ctx.calls.length, 1);
+	} finally {
+		ctx.cleanup();
+	}
+});
+
+test('anonymous missing-cookie responses remain a terminal no-session state with one request', async () => {
+	const ctx = environment();
+	try {
+		ctx.setResponse(
+			async () => new Response(JSON.stringify({ authCode: 'UNAUTHORIZED', message: 'Sign in' }), { status: 401 }),
+		);
+		const tab = ctx.create();
+		await assert.rejects(
+			tab.runtime.refreshAccessToken(),
+			(error) => error.definitive && error.code === 'UNAUTHORIZED',
+		);
+		assert.equal(ctx.calls.length, 1);
+		assert.equal(ctx.invalidations, 1);
+		assert.equal(tab.token, '');
+	} finally {
+		ctx.cleanup();
+	}
+});
+
+test('session banners retain connection diagnostics and existing translations', () => {
+	let message = '';
+	const known = 'Unable to restore your session. Please retry.';
+	const translated = 'Localized session guidance';
+	const session = load('libs/components/triplink/Session.tsx', {
+		react: { ...require('react'), useEffect() {} },
+		'next-i18next': {
+			useTranslation: () => ({ t: (key, options) => (key === known ? translated : options?.defaultValue ?? key) }),
+		},
+		'@mui/material': { Alert: 'Alert', Button: 'Button', CircularProgress: 'CircularProgress', Stack: 'Stack' },
+		'@apollo/client': { useReactiveVar: (getter) => getter() },
+		'../../../apollo/store': { sessionVar: () => 'error', memberVar: () => null, sessionErrorVar: () => message },
+		'../../auth': {
+			restoreSession() {},
+			clearLocalSession() {},
+			synchronizeSession() {},
+			safeReturnUrl: (value) => value,
+		},
+		'next/link': () => null,
+		'next/router': { useRouter: () => ({ asPath: '/mypage' }) },
+	});
+	for (const value of ['Sign-in requires HTTPS.', 'Use matching frontend/API hostnames.', known, '']) {
+		message = value;
+		const expected = value === known ? translated : value || 'Something went wrong!';
+		assert.equal(session.SessionBootstrap().props.children, expected);
+		assert.equal(session.Access({ children: null }).props.children, expected);
+	}
+});

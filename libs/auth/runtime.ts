@@ -59,6 +59,29 @@ const storage = {
 		}
 	},
 };
+function runtimeProblem(): AuthRequestError | undefined {
+	if (typeof window === 'undefined')
+		return new AuthRequestError('BROWSER_UNSUPPORTED', 'Authentication requires a browser context.');
+	if (window.isSecureContext === false)
+		return new AuthRequestError(
+			'HTTPS_REQUIRED',
+			'Sign-in requires HTTPS. Open TripLink using its configured HTTPS address.',
+		);
+	if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function')
+		return new AuthRequestError(
+			'BROWSER_UNSUPPORTED',
+			'This browser cannot safely initialize authentication. Use HTTPS and a current browser.',
+		);
+	// localhost and 127.0.0.1 are different origins/sites, even on the same machine.
+	const loopback = (host: string) => host === 'localhost' || /^127\./.test(host) || host === '[::1]';
+	const host = window.location?.hostname;
+	const configuredHost = new URL(apiOrigin).hostname;
+	if (host && loopback(configuredHost) && (!loopback(host) || host !== configuredHost))
+		return new AuthRequestError(
+			'API_ORIGIN_MISMATCH',
+			'The API points to localhost or a different local hostname. Use matching frontend/API hostnames; VPS access requires public HTTPS URLs or forwarding both ports.',
+		);
+}
 const uuid = () => crypto.randomUUID();
 const locks = () =>
 	(navigator as Navigator & { locks?: { request<T>(name: string, callback: () => Promise<T>): Promise<T> } }).locks;
@@ -85,7 +108,7 @@ export function clearAuthentication(broadcast = true) {
 	window.dispatchEvent(new Event('triplink:session-invalid'));
 }
 export function startAuthRuntime() {
-	if (initialized || typeof window === 'undefined') return;
+	if (initialized || runtimeProblem()) return;
 	initialized = true;
 	// Remove credentials left by the old localStorage implementation. Existing users sign in once.
 	storage.remove('accessToken');
@@ -192,6 +215,8 @@ export async function credentialFetch(
 	options: RequestInit,
 	kind: 'refresh' | 'login' | 'logout' | 'session' = 'session',
 ): Promise<Response> {
+	const problem = runtimeProblem();
+	if (problem) throw problem;
 	startAuthRuntime();
 	if (!authVersion())
 		throw new AuthRequestError(
@@ -236,6 +261,8 @@ export async function authResponse(response: Response) {
 	return result;
 }
 export function refreshAccessToken(force = false): Promise<string> {
+	const problem = runtimeProblem();
+	if (problem) return Promise.reject(problem);
 	startAuthRuntime();
 	if (!authVersion())
 		return Promise.reject(
