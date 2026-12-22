@@ -994,6 +994,8 @@
 	"This request has expired. Please try again.": "So‘rov muddati tugagan. Qayta urinib ko‘ring.",
 	"Request a new verification email to continue.": "Davom etish uchun yangi tasdiqlash xatini so‘rang.",
 	"This verification request is no longer valid.": "Ushbu tasdiqlash so‘rovi endi yaroqsiz.",
+	"Unable to send the verification email. Check the address and try again later.": "Tasdiqlash xatini yuborib bo‘lmadi. Manzilni tekshirib, keyinroq qayta urinib ko‘ring.",
+	"Too many authentication requests. Please try again later.": "Juda ko‘p so‘rov yuborildi. Keyinroq qayta urinib ko‘ring.",
 	"Content": "Mazmun",
 	"Save": "Saqlash",
 	"Close": "Yopish",

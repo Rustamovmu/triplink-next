@@ -994,6 +994,8 @@
 	"This request has expired. Please try again.": "This request has expired. Please try again.",
 	"Request a new verification email to continue.": "Request a new verification email to continue.",
 	"This verification request is no longer valid.": "This verification request is no longer valid.",
+	"Unable to send the verification email. Check the address and try again later.": "Unable to send the verification email. Check the address and try again later.",
+	"Too many authentication requests. Please try again later.": "Too many authentication requests. Please try again later.",
 	"Content": "Content",
 	"Save": "Save",
 	"Close": "Close",

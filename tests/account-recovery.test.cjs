@@ -174,7 +174,7 @@ test('reset links submit their token, and the plain page still offers a reset em
 			assert.deepEqual(runs, [null]);
 		});
 });
-test('every link error the API can return has its own message in each language', () => {
+test('recovery messages from the API have their own text in each language', () => {
 	for (const locale of ['en', 'kr', 'uz']) {
 		const messages = JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8'));
 		for (const key of [
@@ -183,6 +183,8 @@ test('every link error the API can return has its own message in each language',
 			'This verification request is no longer valid.',
 			'This recovery request has expired. Please try again.',
 			'This email cannot be used for this account.',
+			'Unable to send the verification email. Check the address and try again later.',
+			'Too many authentication requests. Please try again later.',
 		]) {
 			assert.ok(messages[key], `${locale}: ${key}`);
 			if (locale !== 'en') assert.notEqual(messages[key], key);

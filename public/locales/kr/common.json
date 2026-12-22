@@ -987,6 +987,8 @@
 	"This request has expired. Please try again.": "요청이 만료되었습니다. 다시 시도하세요.",
 	"Request a new verification email to continue.": "계속하려면 새 인증 이메일을 요청하세요.",
 	"This verification request is no longer valid.": "이 인증 요청은 더 이상 유효하지 않습니다.",
+	"Unable to send the verification email. Check the address and try again later.": "인증 이메일을 보낼 수 없습니다. 주소를 확인하고 나중에 다시 시도하세요.",
+	"Too many authentication requests. Please try again later.": "인증 요청이 너무 많습니다. 나중에 다시 시도하세요.",
 	"Content": "내용",
 	"Save": "저장",
 	"Close": "닫기",
