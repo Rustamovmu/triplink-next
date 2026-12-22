@@ -1,24 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Alert, Button, Stack, TextField } from '@mui/material';
+import { useReactiveVar } from '@apollo/client';
 import { useTranslation } from 'next-i18next';
+import { sessionVar } from '../../../apollo/store';
 import { publicAuthRequest, validNewPassword } from '../../auth/security';
 import { clearAuthentication } from '../../auth/runtime';
 import { useAction } from './Common';
 export default function AccountRecovery() {
 	const { t } = useTranslation('common'),
 		action = useAction();
+	// A request sent while the session is still being checked is discarded as outdated.
+	const disabled = useReactiveVar(sessionVar) === 'loading' || action.busy;
 	const [credential, setCredential] = useState<{ kind: 'reset' | 'verify'; token: string } | null>(null);
 	const [codes, setCodes] = useState(false),
 		[message, setMessage] = useState(''),
 		[complete, setComplete] = useState(false);
 	useEffect(() => {
-		const fragment = new URLSearchParams(window.location.hash.slice(1));
+		// pages/_document.tsx moved the token here, out of the address.
+		const page = window as Window & { __recoveryLink?: string };
+		const fragment = new URLSearchParams(page.__recoveryLink ?? '');
+		delete page.__recoveryLink;
 		const reset = fragment.get('reset'),
 			verify = fragment.get('verify');
 		if (reset || verify) setCredential({ kind: reset ? 'reset' : 'verify', token: reset ?? verify! });
 		// One-time email credentials are kept in component memory, never storage or query parameters.
-		if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search);
 	}, []);
 	return (
 		<section className="triplink-auth-task">
@@ -29,7 +35,7 @@ export default function AccountRecovery() {
 			{!complete &&
 				(credential?.kind === 'verify' ? (
 					<Button
-						disabled={action.busy}
+						disabled={disabled}
 						variant="contained"
 						onClick={() =>
 							void action.run(async () => {
@@ -37,7 +43,7 @@ export default function AccountRecovery() {
 								setCredential(null);
 								setComplete(true);
 								setMessage('Your recovery email has been verified.');
-							})
+							}, null)
 						}
 					>
 						{t('Verify email')}
@@ -68,7 +74,7 @@ export default function AccountRecovery() {
 								form.reset();
 								setComplete(true);
 								setMessage('Password reset. Sign in again with your new password.');
-							});
+							}, null);
 						}}
 					>
 						{codes && !credential && (
@@ -105,7 +111,7 @@ export default function AccountRecovery() {
 							autoComplete="new-password"
 							inputProps={{ minLength: 12, maxLength: 1024 }}
 						/>
-						<Button type="submit" variant="contained" disabled={action.busy}>
+						<Button type="submit" variant="contained" disabled={disabled}>
 							{t('Reset password')}
 						</Button>
 					</Stack>
@@ -119,7 +125,7 @@ export default function AccountRecovery() {
 							void action.run(async () => {
 								const result = await publicAuthRequest('password/forgot', { identifier });
 								setMessage(result.message);
-							});
+							}, null);
 						}}
 					>
 						<TextField
@@ -129,7 +135,7 @@ export default function AccountRecovery() {
 							autoComplete="username"
 							inputProps={{ maxLength: 254 }}
 						/>
-						<Button type="submit" variant="contained" disabled={action.busy}>
+						<Button type="submit" variant="contained" disabled={disabled}>
 							{t('Send reset link')}
 						</Button>
 						<Button
