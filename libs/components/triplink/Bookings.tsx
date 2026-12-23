@@ -309,13 +309,12 @@ function BookingRow({
 						{acts.pay && (
 							<Button
 								disabled={action.busy}
-								onClick={() => {
-									if (!window.confirm(t('Simulate payment for this booking?'))) return;
-									void action.run(async () => {
+								onClick={() =>
+									void action.ask(t('Simulate payment for this booking?'), async () => {
 										await pay({ variables: { bookingId: booking._id } });
 										await finish();
-									});
-								}}
+									})
+								}
 							>
 								{t('Simulate payment')}
 							</Button>
@@ -394,13 +393,12 @@ function BookingRow({
 						{acts.refund && (
 							<Button
 								disabled={action.busy || !reasonValid}
-								onClick={() => {
-									if (!window.confirm(t('Simulate refund for this booking?'))) return;
-									void action.run(async () => {
+								onClick={() =>
+									void action.ask(t('Simulate refund for this booking?'), async () => {
 										await refund({ variables: { input: { bookingId: booking._id, refundReason: reason.trim() } } });
 										await finish();
-									});
-								}}
+									})
+								}
 							>
 								{t('Simulate refund')}
 							</Button>

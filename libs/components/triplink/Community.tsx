@@ -26,7 +26,7 @@ import {
 } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
 import { Article, ArticleCategory, Comment, totalOf } from '../../types/triplink';
-import { imageUrl, Pager, QueryState, useAction, usePublicReady, validId } from './Common';
+import { CardActions, imageUrl, Pager, QueryState, useAction, useCardActions, usePublicReady, validId } from './Common';
 import { uploadImages } from '../../uploads';
 import { ArticleContent } from './ArticleContent';
 import { articleContentError, articleText } from './articleFormat';
@@ -147,7 +147,7 @@ export function CommunityArticleCard({ article, onChanged }: { article: Article;
 	const { t } = useTranslation('common');
 	const { locale = 'en' } = useRouter();
 	const member = useReactiveVar(memberVar);
-	const action = useAction();
+	const action = useAction({ reveal: true });
 	const [like] = useMutation(ARTICLE_LIKE);
 	const [failed, setFailed] = useState(false);
 	const href = `/community/detail?id=${article._id}`;
@@ -255,7 +255,6 @@ export function ArticlesList({
 	const [status, setStatus] = useState<Article['articleStatus']>('ACTIVE');
 	const [editing, setEditing] = useState<Article | null>(null);
 	const [commentsFor, setCommentsFor] = useState('');
-	const action = useAction();
 	const [ownerDelete] = useMutation(UPDATE_ARTICLE);
 	const [adminDelete] = useMutation(ADMIN_ARTICLE_UPDATE);
 	const [remove] = useMutation(ADMIN_ARTICLE_REMOVE);
@@ -279,6 +278,12 @@ export function ArticlesList({
 		fetchPolicy: 'network-only',
 	});
 	const query = admin ? adminQuery : publicQuery;
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((article) => article._id),
+		[page, category, status, editing?._id].join(),
+		() => query.refetch(),
+	);
 	if (community)
 		return (
 			<section
@@ -313,9 +318,9 @@ export function ArticlesList({
 					error={query.error}
 					retry={() => query.refetch()}
 				>
-					{query.data?.result.list.length ? (
+					{list.length ? (
 						<div className="triplink-community__grid">
-							{query.data.result.list.map((article) => (
+							{list.map((article) => (
 								<CommunityArticleCard key={article._id} article={article} onChanged={() => query.refetch()} />
 							))}
 						</div>
@@ -335,16 +340,18 @@ export function ArticlesList({
 				<Button onClick={() => setEditing(null)}>{t('Back to articles')}</Button>
 				<ArticleForm
 					article={editing}
-					onSaved={async () => {
-						setEditing(null);
-						await query.refetch();
-					}}
+					// The form closes, so the message is shown on the card.
+					onSaved={() =>
+						actions.card(editing._id).run(async () => {
+							setEditing(null);
+							await query.refetch();
+						})
+					}
 				/>
 			</Stack>
 		);
 	return (
 		<Stack spacing={2} className={mine && !admin ? 'triplink-owned-articles' : undefined}>
-			{action.feedback}
 			<div className={mine && !admin ? 'triplink-owned-articles__toolbar' : undefined}>
 				{mine && !admin && query.data && !query.loading && !query.error && (
 					<Typography className="triplink-owned-articles__count">
@@ -388,13 +395,14 @@ export function ArticlesList({
 					</TextField>
 				)}
 			</div>
+			{actions.above}
 			<QueryState
 				loading={!ready || query.loading}
 				error={query.error}
-				empty={!query.data?.result.list.length}
+				empty={!list.length}
 				retry={() => query.refetch()}
 			>
-				{query.data?.result.list.map((article) => (
+				{list.map((article) => (
 					<Card
 						key={article._id}
 						variant="outlined"
@@ -466,7 +474,7 @@ export function ArticlesList({
 										['AGENT', 'ADMIN'].includes(member.memberType) && (
 											<Button
 												variant={mine && !admin ? 'contained' : 'text'}
-												disabled={action.busy}
+												disabled={actions.busy}
 												onClick={() => setEditing(article)}
 											>
 												{t('Edit')}
@@ -476,10 +484,9 @@ export function ArticlesList({
 										<Button
 											variant={mine && !admin ? 'outlined' : 'text'}
 											className={mine && !admin ? 'triplink-danger-action' : undefined}
-											disabled={action.busy}
+											disabled={actions.busy}
 											onClick={() =>
-												void action.run(async () => {
-													if (!window.confirm(t('Delete this article?'))) return;
+												void actions.card(article._id).ask(t('Delete this article?'), async () => {
 													if (admin)
 														await adminDelete({ variables: { input: { _id: article._id, articleStatus: 'DELETE' } } });
 													else
@@ -493,15 +500,15 @@ export function ArticlesList({
 									)}
 									{admin && article.articleStatus === 'DELETE' && (
 										<Button
-											disabled={action.busy}
+											disabled={actions.busy}
 											onClick={() =>
-												void action.run(async () => {
-													if (!window.confirm(t('Permanently remove this deleted article and its relationships?')))
-														return;
-													await remove({ variables: { articleId: article._id } });
-													if (commentsFor === article._id) setCommentsFor('');
-													await query.refetch();
-												})
+												void actions
+													.card(article._id)
+													.ask(t('Permanently remove this deleted article and its relationships?'), async () => {
+														await remove({ variables: { articleId: article._id } });
+														if (commentsFor === article._id) setCommentsFor('');
+														await query.refetch();
+													})
 											}
 										>
 											{t('Permanently remove')}
@@ -510,6 +517,7 @@ export function ArticlesList({
 									{admin && <Button onClick={() => setCommentsFor(article._id)}>{t('Moderate comments')}</Button>}
 								</Stack>
 							</Stack>
+							<Box sx={{ '& > *': { mt: 2 } }}>{actions.card(article._id).feedback}</Box>
 						</CardContent>
 					</Card>
 				))}
@@ -522,16 +530,17 @@ export function ArticlesList({
 function CommentRow({
 	comment,
 	admin,
+	action,
 	refetch,
 }: {
 	comment: Comment;
 	admin: boolean;
+	action: CardActions;
 	refetch: () => Promise<unknown>;
 }) {
 	const { t } = useTranslation('common');
 
 	const member = useReactiveVar(memberVar);
-	const action = useAction();
 	const [editing, setEditing] = useState(false);
 	const [content, setContent] = useState(comment.commentContent);
 	const [update] = useMutation(UPDATE_COMMENT);
@@ -541,7 +550,6 @@ function CommentRow({
 		<Card variant="outlined">
 			<CardContent>
 				<Stack spacing={1}>
-					{action.feedback}
 					<Typography>
 						{comment.memberData?.memberNick ?? t('Unavailable member')} · {t(comment.commentStatus)}
 					</Typography>
@@ -587,24 +595,33 @@ function CommentRow({
 							</Stack>
 						</>
 					)}
-					{admin && (
+					{admin && comment.commentStatus === 'ACTIVE' && (
 						<Button
 							disabled={action.busy}
 							onClick={() =>
 								void action.run(async () => {
-									if (comment.commentStatus === 'ACTIVE')
-										await adminUpdate({ variables: { input: { _id: comment._id, commentStatus: 'DELETE' } } });
-									else {
-										if (!window.confirm(t('Permanently remove this comment?'))) return;
-										await remove({ variables: { commentId: comment._id } });
-									}
+									await adminUpdate({ variables: { input: { _id: comment._id, commentStatus: 'DELETE' } } });
 									await refetch();
 								})
 							}
 						>
-							{t(comment.commentStatus === 'ACTIVE' ? 'Delete' : 'Permanently remove')}
+							{t('Delete')}
 						</Button>
 					)}
+					{admin && comment.commentStatus !== 'ACTIVE' && (
+						<Button
+							disabled={action.busy}
+							onClick={() =>
+								void action.ask(t('Permanently remove this comment?'), async () => {
+									await remove({ variables: { commentId: comment._id } });
+									await refetch();
+								})
+							}
+						>
+							{t('Permanently remove')}
+						</Button>
+					)}
+					{action.feedback}
 				</Stack>
 			</CardContent>
 		</Card>
@@ -626,7 +643,6 @@ export function ArticleComments({
 	const [page, setPage] = useState(1);
 	const [text, setText] = useState('');
 	const [create] = useMutation(CREATE_COMMENT);
-	const action = useAction();
 	const query = useQuery(admin ? ADMIN_COMMENTS : COMMENTS, {
 		variables: { input: { page, limit: 12, search: { commentRefId: articleId } } },
 		skip: !ready || !validId(articleId),
@@ -636,19 +652,26 @@ export function ArticleComments({
 		await query.refetch();
 		if (onChanged) await onChanged();
 	};
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((comment) => comment._id),
+		String(page),
+		changed,
+	);
+	// The form is not a card of the list, so its message appears above the list, which is right below its button.
+	const form = actions.card('form');
 	return (
 		<Stack spacing={2}>
 			<Typography variant="h5" component="h2">
 				{t('Comments')}
 			</Typography>
-			{action.feedback}
 			{member && !admin && (
 				<Stack
 					component="form"
 					spacing={1}
 					onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
 						event.preventDefault();
-						void action.run(async () => {
+						void form.run(async () => {
 							await create({ variables: { input: { commentRefId: articleId, commentContent: text.trim() } } });
 							setText('');
 							setPage(1);
@@ -664,16 +687,23 @@ export function ArticleComments({
 						onChange={(e) => setText(e.target.value)}
 						inputProps={{ maxLength: 100 }}
 					/>
-					<Button type="submit" disabled={action.busy || !text.trim()}>
+					<Button type="submit" disabled={form.busy || !text.trim()}>
 						{t('Post comment')}
 					</Button>
 				</Stack>
 			)}
 			{!member && !admin && ready && <Link href="/account/join">{t('Log in to join the conversation')}</Link>}
+			{actions.above}
 			<QueryState loading={!ready || query.loading} error={query.error} retry={() => query.refetch()}>
-				{!query.data?.result.list.length && <Typography>{t('No comments yet. Start the conversation.')}</Typography>}
-				{query.data?.result.list.map((comment) => (
-					<CommentRow key={comment._id} comment={comment} admin={admin} refetch={changed} />
+				{!list.length && <Typography>{t('No comments yet. Start the conversation.')}</Typography>}
+				{list.map((comment) => (
+					<CommentRow
+						key={comment._id}
+						comment={comment}
+						admin={admin}
+						action={actions.card(comment._id)}
+						refetch={changed}
+					/>
 				))}
 			</QueryState>
 			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />
@@ -717,7 +747,7 @@ export function CommunityDetail() {
 	const id = router.query.id;
 	const ready = usePublicReady();
 	const member = useReactiveVar(memberVar);
-	const action = useAction();
+	const action = useAction({ reveal: true });
 	const [like] = useMutation(ARTICLE_LIKE);
 	const query = useQuery(ARTICLE, {
 		variables: { articleId: typeof id === 'string' ? id : '' },

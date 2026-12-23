@@ -6,13 +6,22 @@ import { MY_REVIEWS, AGENT_REVIEWS, UPDATE_REVIEW, REMOVE_REVIEW } from '../../.
 import { ADMIN_REVIEWS, ADMIN_REVIEW_UPDATE } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
 import { Review, totalOf } from '../../types/triplink';
-import { Pager, QueryState, useAction } from './Common';
-function ReviewRow({ review, admin, refetch }: { review: Review; admin: boolean; refetch: () => Promise<unknown> }) {
+import { CardActions, Pager, QueryState, useCardActions } from './Common';
+function ReviewRow({
+	review,
+	admin,
+	action,
+	refetch,
+}: {
+	review: Review;
+	admin: boolean;
+	action: CardActions;
+	refetch: () => Promise<unknown>;
+}) {
 	const { t } = useTranslation('common');
 
 	const member = useReactiveVar(memberVar);
 	const client = useApolloClient();
-	const action = useAction();
 	const [text, setText] = useState(review.reviewComment);
 	const [rating, setRating] = useState(review.reviewRating);
 	const [reason, setReason] = useState('');
@@ -27,7 +36,6 @@ function ReviewRow({ review, admin, refetch }: { review: Review; admin: boolean;
 		<Card variant="outlined">
 			<CardContent>
 				<Stack spacing={2}>
-					{action.feedback}
 					<Typography>
 						{review.tourData?.tourTitle ?? t('Tour unavailable')} · {t(review.reviewStatus)} · ★ {review.reviewRating}
 					</Typography>
@@ -67,8 +75,7 @@ function ReviewRow({ review, admin, refetch }: { review: Review; admin: boolean;
 								<Button
 									disabled={action.busy}
 									onClick={() =>
-										void action.run(async () => {
-											if (!window.confirm(t('Remove this review?'))) return;
+										void action.ask(t('Remove this review?'), async () => {
 											await remove({ variables: { reviewId: review._id } });
 											await finish();
 										})
@@ -111,6 +118,7 @@ function ReviewRow({ review, admin, refetch }: { review: Review; admin: boolean;
 							</Stack>
 						</>
 					)}
+					{action.feedback}
 				</Stack>
 			</CardContent>
 		</Card>
@@ -126,16 +134,24 @@ export function ReviewsPanel({ admin = false }: { admin?: boolean }) {
 		skip: !member,
 		fetchPolicy: 'network-only',
 	});
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((review) => review._id),
+		String(page),
+		() => query.refetch(),
+	);
 	return (
 		<Stack spacing={2}>
-			<QueryState
-				loading={query.loading}
-				error={query.error}
-				empty={!query.data?.result.list.length}
-				retry={() => query.refetch()}
-			>
-				{query.data?.result.list.map((review) => (
-					<ReviewRow key={review._id} review={review} admin={admin} refetch={() => query.refetch()} />
+			{actions.above}
+			<QueryState loading={query.loading} error={query.error} empty={!list.length} retry={() => query.refetch()}>
+				{list.map((review) => (
+					<ReviewRow
+						key={review._id}
+						review={review}
+						admin={admin}
+						action={actions.card(review._id)}
+						refetch={() => query.refetch()}
+					/>
 				))}
 			</QueryState>
 			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />

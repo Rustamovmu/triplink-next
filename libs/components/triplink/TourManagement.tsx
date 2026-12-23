@@ -444,15 +444,21 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 		[page, status, editing?._id].join(),
 		() => query.refetch(),
 	);
-	const save = async () => {
-		setEditing(null);
-		await query.refetch();
-	};
 	if (editing)
 		return (
 			<Stack spacing={2}>
 				<Button onClick={() => setEditing(null)}>{t('Back to tours')}</Button>
-				<TourForm key={editing._id} tour={editing} onSaved={save} />
+				<TourForm
+					key={editing._id}
+					tour={editing}
+					// The form closes, so the message is shown on the card.
+					onSaved={() =>
+						actions.card(editing._id).run(async () => {
+							setEditing(null);
+							await query.refetch();
+						})
+					}
+				/>
 			</Stack>
 		);
 	return (
@@ -568,8 +574,7 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 															'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
 													  )
 													: t('Change this tour to {{status}}?', { status: t(next) });
-												if (!window.confirm(confirmation)) return;
-												void actions.card(tour._id).run(async () => {
+												void actions.card(tour._id).ask(confirmation, async () => {
 													const input = { tourId: tour._id, tourStatus: next };
 													if (admin) await adminUpdate({ variables: { input } });
 													else await ownerUpdate({ variables: { input } });

@@ -130,15 +130,18 @@ export function useCardActions(ids: string[], view: string, reload: () => Promis
 	const [used, setUsed] = useState('');
 	const { busy, run, clear, feedback } = useAction({ reveal: true });
 	useEffect(() => clear(), [view]); // eslint-disable-line react-hooks/exhaustive-deps
+	const start = (id: string, work: () => Promise<unknown>) => {
+		setUsed(id);
+		return run(() => reloadIfRefused(work, reload));
+	};
 	return {
 		busy,
 		above: !ids.includes(used) && feedback,
 		card: (id: string) => ({
 			busy,
-			run: (work: () => Promise<unknown>) => {
-				setUsed(id);
-				return run(() => reloadIfRefused(work, reload));
-			},
+			run: (work: () => Promise<unknown>) => start(id, work),
+			// After "Cancel" nothing is sent. An older message goes away, because it would look like the answer.
+			ask: (question: string, work: () => Promise<unknown>) => (window.confirm(question) ? start(id, work) : clear()),
 			feedback: id === used && feedback,
 		}),
 	};

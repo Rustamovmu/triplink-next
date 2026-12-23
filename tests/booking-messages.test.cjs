@@ -1,30 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const ts = require('typescript');
-const React = require('react');
-const { JSDOM } = require('jsdom');
-// React only listens to typing in text fields when it is loaded in a browser.
-global.window = new JSDOM('').window;
-global.document = window.document;
-const { createRoot } = require('react-dom/client');
-delete global.window;
-delete global.document;
-const apollo = require('@apollo/client');
+const { messagePage, isBelow, offlineText } = require('./helpers/message-page.cjs');
 
-// Real components, error texts and Apollo Client with normal timing, because a reload can remove a card and its message.
-// Only the API and the MUI components are replaced.
-const load = (file, mocks = {}) => {
-	const exported = {};
-	new Function(
-		'require',
-		'exports',
-		ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-			compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, esModuleInterop: true },
-		}).outputText,
-	)((name) => (name in mocks ? mocks[name] : require(name)), exported);
-	return exported;
-};
 const day = (days) => new Date(Date.now() + days * 86400000).toISOString();
 const seatsGone = {
 	message: 'This departure does not have enough seats left or can no longer be booked.',
@@ -35,168 +13,35 @@ const changed = {
 	extensions: { code: 'CONFLICT' },
 };
 const changedText = 'This record changed. Refresh and try again.';
-const offlineText = 'Unable to reach the server. Please retry.';
-const operations = (kind, names) =>
-	Object.fromEntries(
-		names.map((name) => [name, apollo.gql(`${kind} ${name}($input: Input) { result: ${name}(input: $input) }`)]),
-	);
-
-async function environment(work) {
-	const keys = ['window', 'document', 'HTMLElement', 'IS_REACT_ACT_ENVIRONMENT'];
-	const saved = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
-	const warn = console.warn;
-	console.warn = () => {}; // Queries named in refetchQueries are not on these small test pages.
-	const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
-	Object.assign(global, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement });
-	global.IS_REACT_ACT_ENVIRONMENT = false;
-	// jsdom has no layout, so this only records what would be scrolled into view.
-	const scrolled = [];
-	dom.window.HTMLElement.prototype.scrollIntoView = function (options) {
-		scrolled.push({ element: this, ...options });
-	};
-	// The API: lists return state.rows that match the filter, mutations run state.answer.
-	const state = { rows: [], tour: null, requests: [], loads: 0, answer: () => {} };
-	const link = new apollo.ApolloLink(
-		({ operationName, variables }) =>
-			new apollo.Observable((observer) => {
-				setTimeout(() => {
-					if (state.offline) return observer.error(new TypeError('Failed to fetch'));
-					let data;
-					if (/BOOKINGS|TOURS|MY_REVIEWS/.test(operationName)) {
-						if (operationName !== 'MY_REVIEWS') state.loads++;
-						const { bookingStatus, tourStatus } = variables.input.search;
-						const list = operationName === 'MY_REVIEWS' ? [] : state.rows;
-						data = {
-							list: list
-								.filter((row) => !bookingStatus || row.bookingStatus === bookingStatus)
-								.filter((row) => !tourStatus || row.tourStatus === tourStatus)
-								.map((row) => ({ ...row, page: variables.input.page })),
-							metaCounter: [{ total: 30 }],
-						};
-					} else {
-						state.requests.push({ operationName, variables });
-						const error = state.answer(variables);
-						if (error) {
-							observer.next({ data: null, errors: [error] });
-							return observer.complete();
-						}
-						data = { _id: 'new', bookingCode: 'TL-NEW', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' };
-					}
-					observer.next({ data: { result: data } });
-					observer.complete();
-				}, 10);
-			}),
-	);
-	const h = React.createElement;
-	const box = ({ children, component = 'div', className, onSubmit }) => h(component, { className, onSubmit }, children);
-	const memberVar = apollo.makeVar(null);
-	const shared = {
-		'next-i18next': {
-			useTranslation: () => ({
-				t: (key, values = {}) => key.replace(/{{(\w+)}}/g, (_, name) => values[name] ?? ''),
-				i18n: { language: 'en' },
-			}),
-		},
-		'next/link': { __esModule: true, default: ({ children }) => h('a', null, children) },
-		'next/image': { __esModule: true, default: () => null },
-		'@mui/material': {
-			...Object.fromEntries(['Box', 'Stack', 'Typography', 'CardContent'].map((name) => [name, box])),
-			Card: ({ children }) => h('article', null, children),
-			Alert: React.forwardRef(function Alert({ children, severity }, ref) {
-				return h('div', { ref, role: 'alert', 'data-severity': severity }, children);
-			}),
-			Button: ({ children, onClick, disabled, type = 'button' }) => h('button', { onClick, disabled, type }, children),
-			CircularProgress: () => h('progress'),
-			MenuItem: ({ value, children }) => h('option', { value }, children),
-			Pagination: ({ onChange }) => h('button', { onClick: () => onChange(null, 2) }, 'Page 2'),
-			TextField: ({ select, label, value, onChange, children }) =>
-				h(select ? 'select' : 'input', { 'aria-label': label, 'data-value': value, value, onChange }, children),
-		},
-		'../../../apollo/store': { memberVar, sessionVar: apollo.makeVar('authenticated') },
-		'../../../apollo/user/triplink': {
-			...operations('query', ['MY_BOOKINGS', 'AGENT_BOOKINGS', 'MY_REVIEWS', 'AGENT_TOURS']),
-			...operations('mutation', [
-				'CREATE_BOOKING',
-				'PAY_BOOKING',
-				'CONFIRM_BOOKING',
-				'CANCEL_BOOKING',
-				'REJECT_BOOKING',
-				'COMPLETE_BOOKING',
-				'CREATE_REVIEW',
-				'CREATE_TOUR',
-				'UPDATE_TOUR',
-			]),
-		},
-		'../../../apollo/admin/triplink': {
-			...operations('query', ['ADMIN_BOOKINGS', 'ADMIN_TOURS']),
-			...operations('mutation', ['ADMIN_REFUND', 'ADMIN_EXPIRE', 'ADMIN_TOUR_UPDATE']),
-		},
-		'../../types/triplink': load('libs/types/triplink/index.ts'),
-		'../../triplink/rules': load('libs/triplink/rules.ts'),
-		'../../triplink/locale': { formatCurrency: String },
-		'../../triplink/errors': load('libs/triplink/errors.ts'),
-		'../../uploads': {},
-	};
-	shared['./Common'] = load('libs/components/triplink/Common.tsx', shared);
-	const components = {
-		...load('libs/components/triplink/Bookings.tsx', shared),
-		...load('libs/components/triplink/TourManagement.tsx', shared),
-	};
-	const root = createRoot(document.getElementById('root'));
-	const client = new apollo.ApolloClient({ link, cache: new apollo.InMemoryCache() });
-	const until = async (check, what) => {
-		for (const end = Date.now() + 3000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 5)))
-			if (check()) return;
-		assert.fail(`Timed out: ${what}`);
-	};
-	const page = {
-		show: async (type, name, props) => {
-			memberVar({ _id: 'member', memberType: type });
-			root.render(h(apollo.ApolloProvider, { client }, h(components[name], props)));
-			await until(
-				() => document.querySelector('article, form, [role="alert"]') && !document.querySelector('progress'),
-				name,
-			);
-		},
-		cards: () => [...document.querySelectorAll('article')],
-		card: (text) => page.cards().find((card) => card.textContent.includes(text)),
-		button: (text, within = document) =>
-			[...within.querySelectorAll('button')].find((button) => button.textContent === text),
-		// The notice about simulated payments is always there.
-		messages: () =>
-			[...document.querySelectorAll('[role="alert"]')].filter((item) => !item.textContent.startsWith('Payments and')),
-		texts: () => page.messages().map((message) => message.textContent),
-		message: async (text) => {
-			await until(() => page.texts().includes(text), `message "${text}" in ${JSON.stringify(page.texts())}`);
-			assert.deepEqual(page.texts(), [text]);
-			await until(() => scrolled.at(-1)?.element === page.messages()[0], `scroll to "${text}"`);
-			assert.equal(scrolled.at(-1).block, 'nearest');
-			return page.messages()[0];
-		},
-		choose: async (label, value) => {
-			const field = document.querySelector(`[aria-label="${label}"]`);
-			Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value);
-			field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-			await new Promise((resolve) => setTimeout(resolve, 20));
-		},
-		settle: () => new Promise((resolve) => setTimeout(resolve, 80)),
-	};
-	try {
-		await work({ state, page, until, scrolled });
-	} finally {
-		root.unmount();
-		await new Promise((resolve) => setTimeout(resolve, 30));
-		client.stop();
-		dom.window.close();
-		console.warn = warn;
-		for (const [key, descriptor] of Object.entries(saved)) {
-			if (descriptor) Object.defineProperty(global, key, descriptor);
-			else delete global[key];
-		}
-	}
-}
-const isBelow = (message, button) =>
-	Boolean(button.compareDocumentPosition(message) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+const environment = messagePage({
+	files: ['Bookings', 'TourManagement'],
+	queries: ['MY_BOOKINGS', 'AGENT_BOOKINGS', 'ADMIN_BOOKINGS', 'MY_REVIEWS', 'AGENT_TOURS', 'ADMIN_TOURS'],
+	mutations: [
+		'CREATE_BOOKING',
+		'PAY_BOOKING',
+		'CONFIRM_BOOKING',
+		'CANCEL_BOOKING',
+		'REJECT_BOOKING',
+		'COMPLETE_BOOKING',
+		'ADMIN_REFUND',
+		'ADMIN_EXPIRE',
+		'CREATE_REVIEW',
+		'CREATE_TOUR',
+		'UPDATE_TOUR',
+		'ADMIN_TOUR_UPDATE',
+	],
+	saved: { _id: 'new', bookingCode: 'TL-NEW', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' },
+	find: (name, { input }, { rows }) => {
+		const { bookingStatus, tourStatus } = input.search;
+		return name === 'MY_REVIEWS'
+			? []
+			: rows
+					.filter((row) => !bookingStatus || row.bookingStatus === bookingStatus)
+					.filter((row) => !tourStatus || row.tourStatus === tourStatus);
+	},
+});
+// How often the bookings were loaded. Reviews are loaded for some cards as well.
+const loads = (state) => state.loaded.filter((name) => name !== 'MY_REVIEWS').length;
 const booking = (code, values = {}) => ({
 	_id: code,
 	bookingCode: code,
@@ -263,13 +108,13 @@ for (const [type, label, before, after, reason] of actions)
 			let removed = false;
 			const observer = new window.MutationObserver(() => (removed ||= !document.contains(card)));
 			observer.observe(document.body, { childList: true, subtree: true });
-			const loads = state.loads;
+			const earlier = loads(state);
 			state.answer = () => {
 				state.rows = [booking('TL-1', { ...before, ...after }), state.rows[1]];
 			};
 			page.button(label, card).click();
 			assert.ok(card.contains(await page.message('Saved')), 'on the card that was used');
-			assert.ok(state.loads > loads, 'reloaded');
+			assert.ok(loads(state) > earlier, 'reloaded');
 			await page.settle();
 			assert.deepEqual(page.texts(), ['Saved']);
 			assert.equal(removed, false, 'the card stays on the page during the reload');
@@ -287,9 +132,9 @@ test('a refused booking action loads the current booking and keeps its message',
 		page.button('Confirm and reserve seats', page.card('TL-1')).click();
 		assert.ok(page.card('TL-1').contains(await page.message(changedText)));
 		await page.settle();
-		assert.equal(state.loads, 2);
+		assert.equal(loads(state), 2);
 		assert.match(page.card('TL-1').textContent, /Booking status: CANCELLED/);
-		assert.equal(page.button('Confirm and reserve seats', page.card('TL-1')), undefined);
+		assert.ok(!page.button('Confirm and reserve seats', page.card('TL-1')));
 		assert.ok(page.button('Confirm and reserve seats', page.card('TL-2')));
 		assert.deepEqual(page.texts(), [changedText]);
 	}));
@@ -349,24 +194,40 @@ test('the message moves above the list when the booking leaves it, and goes away
 test('"Cancel" in a question sends nothing and shows no message', () =>
 	environment(async ({ state, page }) => {
 		const questions = [];
+		let answer;
 		window.confirm = (question) => {
 			questions.push(question);
-			return false;
+			return answer;
+		};
+		const cancel = async (label) => {
+			answer = false;
+			page.button(label).click();
+			await page.settle();
+			assert.deepEqual(page.texts(), []);
+			// An older message goes away, because it would look like the answer.
+			answer = true;
+			state.offline = true;
+			page.button(label).click();
+			await page.message(offlineText);
+			answer = false;
+			state.offline = false;
+			page.button(label).click();
+			await page.settle();
+			assert.deepEqual(page.texts(), []);
 		};
 		state.rows = [booking('TL-1', { bookingStatus: 'CONFIRMED' })];
 		await page.show('USER', 'BookingsPanel');
-		page.button('Simulate payment').click();
-		await page.settle();
-		assert.deepEqual(page.texts(), []);
+		await cancel('Simulate payment');
 
 		state.rows = [booking('TL-1', { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', tourData: cancelled })];
 		await page.show('ADMIN', 'BookingsPanel', { admin: true });
 		await page.settle();
 		await page.choose('Reason (3–500 characters)', 'A good reason');
-		page.button('Simulate refund').click();
-		await page.settle();
-		assert.deepEqual(page.texts(), []);
-		assert.deepEqual(questions, ['Simulate payment for this booking?', 'Simulate refund for this booking?']);
+		await cancel('Simulate refund');
+		assert.deepEqual(questions, [
+			...Array(3).fill('Simulate payment for this booking?'),
+			...Array(3).fill('Simulate refund for this booking?'),
+		]);
 		assert.equal(state.requests.length, 0);
 	}));
 
@@ -399,9 +260,7 @@ const bookingForm = (work) =>
 		await show(tour(3, 4));
 		await page.choose('Departure', 'first');
 		await page.choose('People', '2');
-		const send = () =>
-			document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-		await work({ ...tools, send, reloads: () => reloads });
+		await work({ ...tools, send: page.send, reloads: () => reloads });
 	});
 const departures = () =>
 	[...document.querySelectorAll('[aria-label="Departure"] option')].map((option) => option.value);
@@ -503,6 +362,13 @@ for (const [type, label, before, after] of [
 			assert.ok(page.card('First').contains(refusal));
 			assert.ok(isBelow(refusal, button));
 			await until(() => /7/.test(page.card('First').textContent), 'current seats');
+			if (label !== 'Feature') {
+				answer = false;
+				page.button(label).click();
+				await page.settle();
+				assert.deepEqual(page.texts(), [], 'an older message goes away, because it would look like the answer');
+				answer = true;
+			}
 
 			state.answer = () => {
 				state.rows = [ownedTour('First', { ...before, ...after }), state.rows[1]];
@@ -531,6 +397,32 @@ test('the tour message moves above a filtered list and goes away when a tour is 
 		await until(() => page.card('Second'), 'list again');
 		await page.settle();
 		assert.deepEqual(page.texts(), []);
+	}));
+test('a saved tour draft shows its message on its card', () =>
+	environment(async ({ state, page, until }) => {
+		const draft = {
+			tourStatus: 'DRAFT',
+			tourDescription: 'Two days in the old city',
+			tourPrice: 100,
+			tourAvailableSeats: 4,
+			tourDurationDays: 2,
+			tourMaxGroupSize: 4,
+			tourAvailableDates: [departure('first', 4)],
+			tourItinerary: [{ day: 1, title: 'Arrival', description: 'A walk in the city' }],
+		};
+		state.rows = [ownedTour('First tour', draft), ownedTour('Second tour', draft)];
+		await page.show('AGENT', 'OwnedTours');
+		page.button('Edit draft', page.card('Second tour')).click();
+		await until(() => page.button('Save draft'), 'tour form');
+		await page.choose('tourTitle', 'Second tour, with a new title');
+		state.answer = ({ input }) => {
+			state.rows = [state.rows[0], { ...state.rows[1], tourTitle: input.tourTitle }];
+		};
+		page.send();
+		const message = await page.message('Saved');
+		await page.settle();
+		assert.ok(page.card('Second tour, with a new title').contains(message));
+		assert.deepEqual(page.texts(), ['Saved']);
 	}));
 test('booking statuses have readable English names', () => {
 	const english = JSON.parse(fs.readFileSync('public/locales/en/common.json', 'utf8'));

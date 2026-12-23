@@ -66,7 +66,7 @@ test('profile article list filters public reads by the visited author, without o
  const mocks={react:React,'next-i18next':{useTranslation:()=>({t:k=>k})},'next/link':{__esModule:true,default:box},'next/router':{},
  '@apollo/client':{useReactiveVar:()=>({_id:'visitor',memberType:'AGENT'}),useMutation:()=>[()=>{}],useQuery:(doc,options)=>{if(doc==='articles')input=options.variables.input;return {data:{result:{list:[{_id:'article',memberId:'visitor',articleStatus:'ACTIVE',articleTitle:'Story',articleCategory:'FREE',articleLikes:0,articleComments:0}]}}};}},
  '@mui/material':Object.fromEntries(['Alert','Box','Button','Card','CardContent','MenuItem','Stack','TextField','Typography'].map(k=>[k,box])),
- '../../../apollo/user/triplink':{ARTICLES:'articles'},'../../../apollo/admin/triplink':{},'../../../apollo/store':{},'../../types/triplink':{totalOf:()=>0},'./Common':{usePublicReady:()=>true,useAction:()=>({}), QueryState:box, Pager:box},'../../auth/security': { validNewPassword: value => value.length >= 12 && value.length <= 1024 },
+ '../../../apollo/user/triplink':{ARTICLES:'articles'},'../../../apollo/admin/triplink':{},'../../../apollo/store':{},'../../types/triplink':{totalOf:()=>0},'./Common':{usePublicReady:()=>true,useAction:()=>({}),useCardActions:()=>({card:()=>({})}), QueryState:box, Pager:box},'../../auth/security': { validNewPassword: value => value.length >= 12 && value.length <= 1024 },
 '../../uploads':{}};
  const {ArticlesList}=load('libs/components/triplink/Community.tsx',{...mocks,...editorMocks});
  const render = require('react-dom/server').renderToStaticMarkup;
