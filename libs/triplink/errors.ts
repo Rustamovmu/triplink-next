@@ -61,6 +61,8 @@ export function errorMessage(error: unknown): string {
 					graphql.message === 'The role or status of this member has changed. Check the current values and save again.'
 				)
 					return graphql.message;
+				if (graphql.message === 'This entry has changed. Load the current version and try again.')
+					return 'This entry has changed since you opened it. Copy your text, close this window and open the entry again.';
 				if (graphql.message === 'Cannot resubmit a tour with confirmed bookings.')
 					return 'This tour has confirmed bookings and cannot be resubmitted for approval.';
 				if (graphql.message.startsWith('Cannot complete a tour ')) return graphql.message;

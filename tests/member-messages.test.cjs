@@ -7,6 +7,12 @@ const goneText = 'This record is unavailable.';
 const changed = { message: 'Update failed!', extensions: { code: 'CONFLICT' } };
 const changedText = 'This record changed. Refresh and try again.';
 const outdatedText = 'The role or status of this member has changed. Check the current values and save again.';
+const outdatedEntry = {
+	message: 'This entry has changed. Load the current version and try again.',
+	extensions: { code: 'CONFLICT' },
+};
+const outdatedEntryText =
+	'This entry has changed since you opened it. Copy your text, close this window and open the entry again.';
 const refused = { message: 'Not Allowed Request!', extensions: { code: 'BAD_REQUEST' } };
 const refusedText = 'This action is not available right now. Refresh the page and try again.';
 const copyFailure = 'Could not copy the member ID. Allow clipboard access in your browser and try again.';
@@ -613,6 +619,7 @@ for (const [kind, press, start, end] of [
 			// FAQs start with the oldest entry, notices with the newest.
 			state.offline = false;
 			state.answer = ({ input }) => {
+				assert.ok(!('expectedUpdatedAt' in input), 'only for edits');
 				const created = entry('A new entry', input);
 				state.rows = kind === 'FAQ' ? [...state.rows, created] : [created, ...state.rows];
 				return created;
@@ -683,6 +690,66 @@ test('the window for editing never opens with an old message, and "Saved" is on 
 		assert.ok(page.card('Entry 14, changed').contains(message));
 		assertWholeCard(scrolled, page.card('Entry 14, changed'));
 		assert.ok(isPage(page, 2), 'the page stays');
+	}));
+test('an edit does not replace the text of another admin, and the typed text stays in the window', () =>
+	environment(async (site) => {
+		const { state, page, until } = site;
+		await openHelp(site, 'FAQ', 2);
+		await openWindow(site, 'Edit', page.card('Entry 2'));
+		await page.choose('Title', 'My question');
+		await page.choose('Content', 'My answer');
+		// Another admin changes the entry and takes it offline. From now on this answers like the API.
+		const [first, second] = state.rows;
+		const theirs = { noticeTitle: 'Their question', noticeContent: 'Their answer', noticeStatus: 'HOLD' };
+		state.rows = [first, { ...second, ...theirs, updatedAt: '2026-10-11T12:00:00Z' }];
+		state.answer = ({ input: { entryId, expectedUpdatedAt, ...input } }) => {
+			assert.equal(entryId, second._id);
+			if (expectedUpdatedAt !== state.rows[1].updatedAt) return outdatedEntry;
+			state.rows = [first, { ...state.rows[1], ...input, updatedAt: '2026-10-12T12:00:00Z' }];
+			return state.rows[1];
+		};
+		for (const attempt of [1, 2]) {
+			page.send();
+			await until(() => state.requests.length === attempt, 'the request');
+			const reason = await page.message(outdatedEntryText);
+			await page.settle();
+			assert.ok(isBelow(reason, page.field('Content', dialog())), 'below the fields');
+			assert.ok(isBelow(page.button('Save', dialog()), reason), 'above the buttons');
+			assert.equal(page.field('Title').value, 'My question');
+			assert.equal(page.field('Content').value, 'My answer');
+			assert.ok(page.card('Their question'), 'the list shows the current entry');
+			assert.equal(state.rows[1].noticeContent, 'Their answer', 'also a second try replaces nothing');
+		}
+		page.button('Cancel', dialog()).click();
+		await until(() => !dialog(), 'the closed window');
+		await openWindow(site, 'Edit', page.card('Their question'));
+		assert.deepEqual(page.texts(), []);
+		assert.equal(page.field('Content').value, 'Their answer');
+		await page.choose('Content', 'Both answers');
+		page.send();
+		await page.message('Saved');
+		assert.deepEqual(state.requests[2].variables.input, {
+			entryId: second._id,
+			...theirs,
+			noticeContent: 'Both answers',
+			faqTopic: 'OTHER',
+			expectedUpdatedAt: '2026-10-11T12:00:00Z',
+		});
+	}));
+test('an entry that was deleted during an edit leaves the list, and the typed text stays', () =>
+	environment(async (site) => {
+		const { state, page } = site;
+		await openHelp(site, 'NOTICE', 2);
+		await openWindow(site, 'Edit', page.card('Entry 2'));
+		await page.choose('Content', 'My words');
+		state.rows = [state.rows[0]];
+		state.answer = () => gone;
+		page.send();
+		assert.ok(dialog().contains(await page.message(goneText)));
+		await page.settle();
+		assert.equal(page.field('Content').value, 'My words');
+		assert.ok(!page.card('Entry 2'));
+		assert.deepEqual(page.texts(), [goneText]);
 	}));
 test('"Publish" and "Unpublish" show their message on the entry without leaving the page', () =>
 	environment(async (site) => {

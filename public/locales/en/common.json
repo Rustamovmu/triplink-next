@@ -1035,6 +1035,7 @@
 	"Cannot complete a tour before all departures have ended.": "Cannot complete a tour before all departures have ended.",
 	"Cannot complete a tour with unsettled bookings.": "Cannot complete a tour with unsettled bookings.",
 	"The role or status of this member has changed. Check the current values and save again.": "The role or status of this member has changed. Check the current values and save again.",
+	"This entry has changed since you opened it. Copy your text, close this window and open the entry again.": "This entry has changed since you opened it. Copy your text, close this window and open the entry again.",
 	"Please login first.": "Please login first.",
 	"Authentication changed. Please retry.": "Authentication changed. Please retry.",
 	"Upload failed": "Upload failed",

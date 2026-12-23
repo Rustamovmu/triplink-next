@@ -305,6 +305,7 @@ export interface HelpEntryUpdate {
 	noticeTitle?: string;
 	noticeContent?: string;
 	noticeStatus?: HelpStatus;
+	expectedUpdatedAt?: string;
 }
 export interface HelpSearch {
 	noticeCategory?: HelpKind;

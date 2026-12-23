@@ -340,6 +340,11 @@ const apiTexts = [
 		'Cannot complete a tour with unsettled bookings.',
 		'The role or status of this member has changed. Check the current values and save again.',
 	].map((message) => ['CONFLICT', message, message]),
+	[
+		'CONFLICT',
+		'This entry has changed. Load the current version and try again.',
+		'This entry has changed since you opened it. Copy your text, close this window and open the entry again.',
+	],
 ];
 test('every known API text has a clear text in all languages', () => {
 	const { errorMessage } = load('libs/triplink/errors.ts');

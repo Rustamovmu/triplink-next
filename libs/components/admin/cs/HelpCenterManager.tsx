@@ -26,6 +26,7 @@ import {
 	lastPage,
 	Pager,
 	QueryState,
+	reloadIfRefused,
 	useAction,
 	useCardActions,
 	useExistingPage,
@@ -92,9 +93,16 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 				...(kind === 'FAQ' ? { faqTopic: topic } : {}),
 			};
 			const isNew = editing === 'new';
+			// The API refuses an edit when the entry was changed after it was opened. The typed text stays in the window.
 			const { data } = isNew
 				? await create({ variables: { input: { noticeCategory: kind, ...fields } } })
-				: await update({ variables: { input: { entryId: editing._id, ...fields } } });
+				: await reloadIfRefused(
+						() =>
+							update({
+								variables: { input: { entryId: editing._id, ...fields, expectedUpdatedAt: editing.updatedAt } },
+							}),
+						reload,
+				  );
 			setEditing(null);
 			// The window closes, so the message is shown on the entry.
 			void actions.card(data?.result._id ?? '').run(
