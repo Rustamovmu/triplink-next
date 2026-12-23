@@ -1036,6 +1036,8 @@
 	"Cannot complete a tour with unsettled bookings.": "Hal qilinmagan band qilishlari bor sayohatni yakunlab bo‘lmaydi.",
 	"The role or status of this member has changed. Check the current values and save again.": "Bu a’zoning roli yoki holati o‘zgargan. Joriy qiymatlarni tekshirib, qayta saqlang.",
 	"This entry has changed since you opened it. Copy your text, close this window and open the entry again.": "Siz ochganingizdan keyin bu yozuv o‘zgargan. Matningizni nusxalang, bu oynani yoping va yozuvni qayta oching.",
+	"This tour has changed since you opened it. Check the current version before you publish it.": "Siz ochganingizdan keyin bu sayohat o‘zgargan. Chop etishdan oldin joriy variantini tekshiring.",
+	"This tour is published, so it can no longer be edited.": "Bu sayohat chop etilgan, shuning uchun uni endi tahrirlab bo‘lmaydi.",
 	"Please login first.": "Avval hisobingizga kiring.",
 	"Authentication changed. Please retry.": "Hisobga kirish holati o‘zgardi. Qayta urinib ko‘ring.",
 	"Upload failed": "Faylni yuklab bo‘lmadi",

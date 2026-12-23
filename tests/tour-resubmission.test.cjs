@@ -89,7 +89,7 @@ test('owned-tour resubmission explains its effect and renders a booking restrict
 	const { OwnedTours } = load('libs/components/triplink/TourManagement.tsx', {
 		'next/image': function TestImage() { return null; },
 		react: React, '@mui/material': mui, '@apollo/client': apollo,
-		'next-i18next': { useTranslation: () => ({ t }) }, './Common': common,
+		'next-i18next': { useTranslation: () => ({ t }) }, './Common': common, './TourDetail': {},
 		'../../../apollo/user/triplink': { UPDATE_TOUR: 'owner-update' },
 		'../../../apollo/admin/triplink': { ADMIN_TOUR_UPDATE: 'admin-update' },
 		'../../types/triplink': { totalOf: (value) => value?.metaCounter[0]?.total ?? 0 }, '../../uploads': {},

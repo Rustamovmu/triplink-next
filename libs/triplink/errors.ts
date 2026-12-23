@@ -52,6 +52,8 @@ export function errorMessage(error: unknown): string {
 				return 'Please login again.';
 			case 'FORBIDDEN':
 				if (graphql.message === 'This account is not available!') return clear(graphql.message);
+				if (graphql.message === 'Published tours cannot be edited. Only their status can be changed.')
+					return 'This tour is published, so it can no longer be edited.';
 				return 'You do not have permission for this action.';
 			case 'NOT_FOUND':
 				return 'This record is unavailable.';
@@ -63,6 +65,8 @@ export function errorMessage(error: unknown): string {
 					return graphql.message;
 				if (graphql.message === 'This entry has changed. Load the current version and try again.')
 					return 'This entry has changed since you opened it. Copy your text, close this window and open the entry again.';
+				if (graphql.message === 'This tour has changed. Check the current version and try again.')
+					return 'This tour has changed since you opened it. Check the current version before you publish it.';
 				if (graphql.message === 'Cannot resubmit a tour with confirmed bookings.')
 					return 'This tour has confirmed bookings and cannot be resubmitted for approval.';
 				if (graphql.message.startsWith('Cannot complete a tour ')) return graphql.message;

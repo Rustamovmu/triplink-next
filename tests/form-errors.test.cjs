@@ -124,6 +124,7 @@ async function environment(locale, work) {
 		'./ActiveSessions': { ActiveSessions: () => null },
 		'./ProviderButtons': { ProviderButtons: () => null, ProviderIcon: () => null },
 		'./Tours': {},
+		'./TourDetail': {},
 	};
 	shared['./Common'] = load('libs/components/triplink/Common.tsx', shared);
 	const render = (Component, props = {}) => act(async () => root.render(React.createElement(Component, props)));
@@ -335,6 +336,16 @@ const apiTexts = [
 	['BAD_REQUEST', 'each value in someNewField must be a string', invalidText],
 	['BAD_REQUEST', 'property someNewField should not exist', invalidText],
 	['FORBIDDEN', 'This account is not available!', 'This account is not available.'],
+	[
+		'FORBIDDEN',
+		'Published tours cannot be edited. Only their status can be changed.',
+		'This tour is published, so it can no longer be edited.',
+	],
+	[
+		'CONFLICT',
+		'This tour has changed. Check the current version and try again.',
+		'This tour has changed since you opened it. Check the current version before you publish it.',
+	],
 	...[
 		'Cannot complete a tour before all departures have ended.',
 		'Cannot complete a tour with unsettled bookings.',

@@ -2931,6 +2931,18 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
  @media (max-width: 599px) { padding: 24px 20px 48px; .triplink-detail-facts { padding: 20px; gap: 20px; } .triplink-detail-inclusions { grid-template-columns: minmax(0,1fr); } .triplink-detail-gallery__controls { bottom: 12px; right: 12px; } .triplink-detail-gallery__thumbnails button { flex-basis: 90px; height: 60px; } }
 }
 
+// The same content inside the admin area. In one column the decision comes after the content that it is about.
+.triplink-tour-review {
+ scroll-margin-top: 80px;
+ padding: 0 16px;
+ .triplink-tour-detail.MuiContainer-root {
+  padding: 20px 0 0;
+  .triplink-detail-layout { grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; }
+  .triplink-detail-booking { padding: 20px; }
+  @media (max-width: 1023px) { .triplink-detail-layout { grid-template-columns: minmax(0, 1fr); } .triplink-detail-booking { position: static; grid-row: auto; } .triplink-detail-content { grid-row: auto; } }
+ }
+}
+
 // Agent directory: scoped independently from public profile and tour screens.
 .triplink-agents {
 	color: #163d42;

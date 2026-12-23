@@ -527,7 +527,7 @@ export const ADMIN_MEMBER_UPDATE: TypedDocumentNode<Result<Member>, { input: Mem
 `;
 export const ADMIN_TOUR_UPDATE: TypedDocumentNode<
 	Result<Tour>,
-	{ input: { tourId: string; tourStatus?: TourStatus; tourFeatured?: boolean } }
+	{ input: { tourId: string; tourStatus?: TourStatus; tourFeatured?: boolean; expectedUpdatedAt?: string } }
 > = gql`
 	mutation ADMIN_TOUR_UPDATE($input: TourAdminUpdate!) {
 		result: updateTourByAdmin(input: $input) {

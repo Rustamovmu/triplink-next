@@ -1,12 +1,24 @@
 import { useTranslation } from 'next-i18next';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useMutation, useQuery } from '@apollo/client';
-import { Alert, Box, Button, Card, CardContent, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import {
+	Alert,
+	Box,
+	Button,
+	Card,
+	CardContent,
+	Container,
+	MenuItem,
+	Stack,
+	TextField,
+	Typography,
+} from '@mui/material';
 import { AGENT_TOURS, CREATE_TOUR, UPDATE_TOUR } from '../../../apollo/user/triplink';
 import { ADMIN_TOURS, ADMIN_TOUR_UPDATE } from '../../../apollo/admin/triplink';
 import { Tour, TourInput, TourStatus, tourCategories, tourDifficulties, totalOf } from '../../types/triplink';
-import { imageUrl, Pager, QueryState, useAction, useCardActions } from './Common';
+import { imageUrl, Pager, QueryState, reloadIfRefused, useAction, useCardActions } from './Common';
+import { TourContent } from './TourDetail';
 import { uploadImages } from '../../uploads';
 export const ownerTransitions: Partial<Record<TourStatus, TourStatus[]>> = {
 	DRAFT: ['PENDING', 'CANCELLED'],
@@ -101,7 +113,15 @@ const localDate = (value: string) => {
 	if (Number.isNaN(date.getTime())) return '';
 	return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
-export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promise<unknown> }) {
+export function TourForm({
+	tour,
+	onSaved,
+	onRefused = async () => undefined,
+}: {
+	tour?: Tour;
+	onSaved: () => Promise<unknown>;
+	onRefused?: () => Promise<unknown>;
+}) {
 	const { t } = useTranslation('common');
 
 	const [form, setForm] = useState<TourInput>(() => (tour ? tourToInput(tour) : emptyTour));
@@ -120,7 +140,8 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 				tourAvailableSeats: form.tourAvailableDates.reduce((sum, item) => sum + item.availableSeats, 0),
 			};
 			validateTour(input);
-			if (tour) await update({ variables: { input: { ...input, tourId: tour._id } } });
+			if (tour)
+				await reloadIfRefused(() => update({ variables: { input: { ...input, tourId: tour._id } } }), onRefused);
 			else await create({ variables: { input } });
 			await onSaved();
 		});
@@ -426,12 +447,32 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 		</Stack>
 	);
 }
+// The whole tour, as travelers see it, with the decisions of the admin next to it.
+function TourReview({ tour, onBack, children }: { tour: Tour; onBack: () => void; children: React.ReactNode }) {
+	const { t } = useTranslation('common');
+	const top = useRef<HTMLDivElement>(null);
+	// The list can be scrolled down when the tour opens.
+	useEffect(() => {
+		top.current?.scrollIntoView({ block: 'start' });
+	}, []);
+	return (
+		<div ref={top} className="triplink-tour-review">
+			<Button onClick={onBack}>{t('Back to tours')}</Button>
+			<Container disableGutters maxWidth={false} className="triplink-tour-detail">
+				<TourContent tour={tour} actionsLabel={t('Tour publication')}>
+					<Stack spacing={2}>{children}</Stack>
+				</TourContent>
+			</Container>
+		</div>
+	);
+}
 export function OwnedTours({ admin = false }: { admin?: boolean }) {
 	const { t } = useTranslation('common');
 
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState<TourStatus | ''>('');
 	const [editing, setEditing] = useState<Tour | null>(null);
+	const [viewing, setViewing] = useState('');
 	const [ownerUpdate] = useMutation(UPDATE_TOUR);
 	const [adminUpdate] = useMutation(ADMIN_TOUR_UPDATE);
 	const query = useQuery(admin ? ADMIN_TOURS : AGENT_TOURS, {
@@ -439,11 +480,70 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 		fetchPolicy: 'network-only',
 	});
 	const list = query.data?.result.list ?? [];
+	// From the list, so that it is always the version whose time is sent when the tour is published.
+	const viewed = list.find((tour) => tour._id === viewing);
+	const left = Boolean(viewing && query.data && !viewed);
+	useEffect(() => {
+		if (left) setViewing('');
+	}, [left]);
 	const actions = useCardActions(
 		list.map((tour) => tour._id),
 		[page, status, editing?._id].join(),
 		() => query.refetch(),
 	);
+	const statusButtons = (tour: Tour, shown: (next: TourStatus) => boolean = () => true) =>
+		(admin ? adminTransitions : ownerTransitions)[tour.tourStatus]?.filter(shown).map((next) => {
+			const publishing = admin && tour.tourStatus === 'PENDING' && next === 'ACTIVE';
+			return (
+				<Button
+					key={t(next)}
+					variant={publishing ? 'contained' : admin ? 'text' : next === 'CANCELLED' ? 'outlined' : 'contained'}
+					className={!admin && next === 'CANCELLED' ? 'triplink-owned-tours__cancel' : undefined}
+					disabled={
+						actions.busy ||
+						(next === 'PENDING' &&
+							(!tour.tourImages.length || !tour.tourAvailableDates.length || !tour.tourItinerary.length)) ||
+						(next === 'SOLD_OUT' && tour.tourAvailableSeats !== 0)
+					}
+					onClick={() => {
+						const resubmitting = !admin && tour.tourStatus === 'ACTIVE' && next === 'PENDING';
+						const confirmation = resubmitting
+							? t(
+									'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
+							  )
+							: t('Change this tour to {{status}}?', { status: t(next) });
+						void actions.card(tour._id).ask(confirmation, async () => {
+							const input = { tourId: tour._id, tourStatus: next };
+							// Only publishing needs the version that the admin saw. The other changes must also work while an agent
+							// keeps editing.
+							if (admin)
+								await adminUpdate({
+									variables: { input: publishing ? { ...input, expectedUpdatedAt: tour.updatedAt } : input },
+								});
+							else await ownerUpdate({ variables: { input } });
+							setViewing('');
+							await query.refetch();
+						});
+					}}
+				>
+					{t(
+						publishing
+							? 'Publish'
+							: admin
+							? next
+							: next === 'CANCELLED'
+							? 'Cancel tour'
+							: next === 'DRAFT'
+							? 'Return to draft'
+							: next === 'PENDING'
+							? tour.tourStatus === 'ACTIVE'
+								? 'Resubmit for approval'
+								: 'Submit for approval'
+							: next,
+					)}
+				</Button>
+			);
+		});
 	if (editing)
 		return (
 			<Stack spacing={2}>
@@ -451,6 +551,7 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 				<TourForm
 					key={editing._id}
 					tour={editing}
+					onRefused={() => query.refetch()}
 					// The form closes, so the message is shown on the card.
 					onSaved={() =>
 						actions.card(editing._id).run(
@@ -463,6 +564,19 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 					}
 				/>
 			</Stack>
+		);
+	if (viewed)
+		return (
+			<TourReview
+				tour={viewed}
+				onBack={() => {
+					actions.clear();
+					setViewing('');
+				}}
+			>
+				{statusButtons(viewed)}
+				{actions.card(viewed._id).feedback}
+			</TourReview>
 		);
 	return (
 		<Stack spacing={2} className={admin ? undefined : 'triplink-owned-tours'}>
@@ -559,47 +673,20 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 											{t('Edit draft')}
 										</Button>
 									)}
-									{(admin ? adminTransitions : ownerTransitions)[tour.tourStatus]?.map((next) => (
+									{admin && (
 										<Button
-											key={t(next)}
-											variant={admin ? 'text' : next === 'CANCELLED' ? 'outlined' : 'contained'}
-											className={!admin && next === 'CANCELLED' ? 'triplink-owned-tours__cancel' : undefined}
-											disabled={
-												actions.busy ||
-												(next === 'PENDING' &&
-													(!tour.tourImages.length || !tour.tourAvailableDates.length || !tour.tourItinerary.length)) ||
-												(next === 'SOLD_OUT' && tour.tourAvailableSeats !== 0)
-											}
+											variant={tour.tourStatus === 'PENDING' ? 'contained' : 'text'}
+											disabled={actions.busy}
 											onClick={() => {
-												const resubmitting = !admin && tour.tourStatus === 'ACTIVE' && next === 'PENDING';
-												const confirmation = resubmitting
-													? t(
-															'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
-													  )
-													: t('Change this tour to {{status}}?', { status: t(next) });
-												void actions.card(tour._id).ask(confirmation, async () => {
-													const input = { tourId: tour._id, tourStatus: next };
-													if (admin) await adminUpdate({ variables: { input } });
-													else await ownerUpdate({ variables: { input } });
-													await query.refetch();
-												});
+												actions.clear();
+												setViewing(tour._id);
 											}}
 										>
-											{t(
-												admin
-													? next
-													: next === 'CANCELLED'
-													? 'Cancel tour'
-													: next === 'DRAFT'
-													? 'Return to draft'
-													: next === 'PENDING'
-													? tour.tourStatus === 'ACTIVE'
-														? 'Resubmit for approval'
-														: 'Submit for approval'
-													: next,
-											)}
+											{t('View tour')}
 										</Button>
-									))}
+									)}
+									{/* A waiting tour can only be published where its content is visible. */}
+									{statusButtons(tour, (next) => !admin || tour.tourStatus !== 'PENDING' || next !== 'ACTIVE')}
 									{admin && tour.tourStatus === 'ACTIVE' && (
 										<Button
 											disabled={actions.busy}

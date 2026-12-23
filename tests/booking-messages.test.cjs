@@ -14,7 +14,7 @@ const changed = {
 };
 const changedText = 'This record changed. Refresh and try again.';
 const environment = messagePage({
-	files: ['Bookings', 'TourManagement'],
+	files: ['Bookings', 'Members', 'TourDetail', 'TourManagement'],
 	queries: ['MY_BOOKINGS', 'AGENT_BOOKINGS', 'ADMIN_BOOKINGS', 'MY_REVIEWS', 'AGENT_TOURS', 'ADMIN_TOURS'],
 	mutations: [
 		'CREATE_BOOKING',
