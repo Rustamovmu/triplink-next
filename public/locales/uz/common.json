@@ -1034,6 +1034,7 @@
 	"This account is not available.": "Bu hisobdan foydalanib bo‘lmaydi.",
 	"Cannot complete a tour before all departures have ended.": "Barcha jo‘nash sanalaridagi safarlar tugamaguncha sayohatni yakunlab bo‘lmaydi.",
 	"Cannot complete a tour with unsettled bookings.": "Hal qilinmagan band qilishlari bor sayohatni yakunlab bo‘lmaydi.",
+	"The role or status of this member has changed. Check the current values and save again.": "Bu a’zoning roli yoki holati o‘zgargan. Joriy qiymatlarni tekshirib, qayta saqlang.",
 	"Please login first.": "Avval hisobingizga kiring.",
 	"Authentication changed. Please retry.": "Hisobga kirish holati o‘zgardi. Qayta urinib ko‘ring.",
 	"Upload failed": "Faylni yuklab bo‘lmadi",

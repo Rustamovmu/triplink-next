@@ -338,6 +338,7 @@ const apiTexts = [
 	...[
 		'Cannot complete a tour before all departures have ended.',
 		'Cannot complete a tour with unsettled bookings.',
+		'The role or status of this member has changed. Check the current values and save again.',
 	].map((message) => ['CONFLICT', message, message]),
 ];
 test('every known API text has a clear text in all languages', () => {

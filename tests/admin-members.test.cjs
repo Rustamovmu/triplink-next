@@ -161,9 +161,12 @@ test('admin directory keeps server filters, paging, profile eligibility and inde
 		);
 		await set('Role', 'USER');
 		await click('Save member');
-		assert.equal(requests[0].memberType, 'USER');
-		assert.equal(requests[0].memberStatus, 'ACTIVE');
-		assert.equal(requests[0].memberId, 'agent');
+		assert.deepEqual(requests[0], {
+			memberId: 'agent',
+			memberType: 'USER',
+			expectedMemberType: 'AGENT',
+			expectedMemberStatus: 'ACTIVE',
+		});
 		await set('Nickname', 'Changed');
 		await click('Reset changes');
 		assert.equal(document.querySelector('[aria-label="Nickname"]').value, 'Guide');

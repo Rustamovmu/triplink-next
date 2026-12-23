@@ -1034,6 +1034,7 @@
 	"This account is not available.": "This account is not available.",
 	"Cannot complete a tour before all departures have ended.": "Cannot complete a tour before all departures have ended.",
 	"Cannot complete a tour with unsettled bookings.": "Cannot complete a tour with unsettled bookings.",
+	"The role or status of this member has changed. Check the current values and save again.": "The role or status of this member has changed. Check the current values and save again.",
 	"Please login first.": "Please login first.",
 	"Authentication changed. Please retry.": "Authentication changed. Please retry.",
 	"Upload failed": "Upload failed",

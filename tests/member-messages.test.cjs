@@ -6,6 +6,7 @@ const gone = { message: 'No data is found!', extensions: { code: 'NOT_FOUND' } }
 const goneText = 'This record is unavailable.';
 const changed = { message: 'Update failed!', extensions: { code: 'CONFLICT' } };
 const changedText = 'This record changed. Refresh and try again.';
+const outdatedText = 'The role or status of this member has changed. Check the current values and save again.';
 const refused = { message: 'Not Allowed Request!', extensions: { code: 'BAD_REQUEST' } };
 const refusedText = 'This action is not available right now. Refresh the page and try again.';
 const copyFailure = 'Could not copy the member ID. Allow clipboard access in your browser and try again.';
@@ -402,6 +403,65 @@ test('a refused "Save member" loads the current members and keeps the reason in 
 		assert.match(row('Second').textContent, /SUSPENDED/);
 		assert.equal(page.field('Status', page.cards()[0]).value, 'SUSPENDED');
 	}));
+test('"Save member" sends only what was changed, and what the admin saw', () =>
+	environment(async (site) => {
+		const { state, page, until } = site;
+		state.rows = [person('Second', { memberStatus: 'DELETE' })];
+		await page.show('ADMIN', 'AdminMembers');
+		const editor = await openEditor(site, 'Second');
+		const save = async (count) => {
+			page.button('Save member').click();
+			await until(() => state.requests.length === count, 'the request');
+			await page.message('Saved');
+			await page.settle();
+			return state.requests.at(-1).variables.input;
+		};
+		const seen = { expectedMemberType: 'AGENT', expectedMemberStatus: 'DELETE' };
+		// The status is not sent again, because the API would store a new deletion date.
+		await page.choose('Nickname', 'renamed');
+		assert.deepEqual(await save(1), { memberId: id('Second'), memberNick: 'renamed' });
+		await page.choose('Nickname', 'Second');
+		await page.choose('Role', 'USER', editor);
+		assert.deepEqual(await save(2), { memberId: id('Second'), memberType: 'USER', ...seen });
+		await page.choose('Status', 'ACTIVE', editor);
+		await page.choose('Nickname', 'restored');
+		assert.deepEqual(await save(3), {
+			memberId: id('Second'),
+			memberNick: 'restored',
+			memberType: 'USER',
+			memberStatus: 'ACTIVE',
+			...seen,
+		});
+	}));
+test('a change of another admin is not undone, and the reason stays with the current values', () =>
+	environment(async (site) => {
+		const { state, page } = site;
+		state.rows = [person('First'), person('Second')];
+		await page.show('ADMIN', 'AdminMembers');
+		await page.choose('Role', 'USER', await openEditor(site, 'Second'));
+		// Another admin blocks the member. From now on this answers like the API.
+		state.rows = [state.rows[0], { ...state.rows[1], memberStatus: 'BLOCK', updatedAt: '2026-10-11T12:00:00Z' }];
+		state.answer = ({ input: { memberId, expectedMemberType, expectedMemberStatus, ...input } }) => {
+			const member = state.rows[1];
+			if (expectedMemberType !== member.memberType || expectedMemberStatus !== member.memberStatus)
+				return { message: outdatedText, extensions: { code: 'CONFLICT' } };
+			state.rows = [state.rows[0], { ...member, ...input, updatedAt: '2026-10-12T12:00:00Z' }];
+		};
+		page.button('Save member').click();
+		const reason = await page.message(outdatedText);
+		await page.settle();
+		assert.ok(page.cards()[0].contains(reason), 'in the editor');
+		assert.ok(isBelow(reason, page.button('Save member')), 'below the button');
+		assert.equal(page.field('Status', page.cards()[0]).value, 'BLOCK');
+		assert.equal(page.field('Role', page.cards()[0]).value, 'AGENT');
+		assert.equal(page.button('Save member').disabled, true, 'nothing is changed yet');
+		// The admin has seen the block now.
+		await page.choose('Role', 'USER', page.cards()[0]);
+		page.button('Save member').click();
+		await page.message('Saved');
+		assert.equal(state.rows[1].memberType, 'USER');
+		assert.equal(state.rows[1].memberStatus, 'BLOCK');
+	}));
 test('"Copy ID" during a save does not take the message to another member', () =>
 	environment(async (site) => {
 		const { state, page } = site;
@@ -450,7 +510,12 @@ test('"Save member" accepts the nicknames that the API accepts and sends only a 
 		save().click();
 		await page.message('Saved');
 		assert.deepEqual(state.requests[0].variables, {
-			input: { memberId: id('Second'), memberType: 'AGENT', memberStatus: 'BLOCK' },
+			input: {
+				memberId: id('Second'),
+				memberStatus: 'BLOCK',
+				expectedMemberType: 'AGENT',
+				expectedMemberStatus: 'ACTIVE',
+			},
 		});
 		await page.settle();
 		assert.equal(page.field('Nickname').value, 'renamed');

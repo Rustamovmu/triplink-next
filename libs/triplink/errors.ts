@@ -57,6 +57,10 @@ export function errorMessage(error: unknown): string {
 				return 'This record is unavailable.';
 			case 'CONFLICT':
 				if (graphql.message === 'Nickname, email, or phone is already in use!') return graphql.message;
+				if (
+					graphql.message === 'The role or status of this member has changed. Check the current values and save again.'
+				)
+					return graphql.message;
 				if (graphql.message === 'Cannot resubmit a tour with confirmed bookings.')
 					return 'This tour has confirmed bookings and cannot be resubmitted for approval.';
 				if (graphql.message.startsWith('Cannot complete a tour ')) return graphql.message;

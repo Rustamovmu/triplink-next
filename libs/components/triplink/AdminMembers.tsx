@@ -28,6 +28,8 @@ export function MemberRow({
 	// The API accepts 3–30 characters and keeps an older name that has another length.
 	const newNick = nick.trim();
 	const renamed = newNick !== member.memberNick;
+	const newRole = role !== member.memberType;
+	const newStatus = status !== member.memberStatus;
 	return (
 		<Card variant="outlined" className="admin-member-editor">
 			<CardContent>
@@ -84,21 +86,21 @@ export function MemberRow({
 						</Button>
 						<Button
 							variant="contained"
-							disabled={
-								action.busy ||
-								(renamed
-									? newNick.length < 3 || newNick.length > 30
-									: role === member.memberType && status === member.memberStatus)
-							}
+							disabled={action.busy || (renamed ? newNick.length < 3 || newNick.length > 30 : !newRole && !newStatus)}
 							onClick={() =>
 								void action.run(async () => {
 									await update({
 										variables: {
 											input: {
 												memberId: member._id,
-												// Without a change it is left out, because the member can have a new one by now.
+												// Only what was changed, because the member can have other values by now.
 												...(renamed ? { memberNick: newNick } : {}),
-												...(member._id !== current?._id ? { memberType: role, memberStatus: status } : {}),
+												...(newRole ? { memberType: role } : {}),
+												...(newStatus ? { memberStatus: status } : {}),
+												// The API refuses the change when these are no longer the role and status of the member.
+												...(newRole || newStatus
+													? { expectedMemberType: member.memberType, expectedMemberStatus: member.memberStatus }
+													: {}),
 											},
 										},
 									});

@@ -229,6 +229,8 @@ export interface MemberAdminUpdate extends Omit<MemberUpdate, 'passwordChange'> 
 	memberId: string;
 	memberType?: Role;
 	memberStatus?: MemberStatus;
+	expectedMemberType?: Role;
+	expectedMemberStatus?: MemberStatus;
 }
 export interface Comment {
 	_id: string;
