@@ -33,9 +33,14 @@ const commonPassword = [
 ];
 const wrongSignIn = ['UNAUTHENTICATED', 'Invalid nickname or password!'];
 const takenAccount = ['CONFLICT', 'Nickname, email, or phone is already in use!'];
+const wrongImage = ['BAD_REQUEST', 'Please provide jpg, jpeg or png images!'];
+const shortTitle = ['BAD_REQUEST', 'articleTitle must be longer than or equal to 3 characters'];
+const imageText =
+	'A selected file is not a real JPEG or PNG image, or its name has the wrong ending. Choose another file.';
+const titleText = 'The title needs 3–50 characters. Spaces at the start and end do not count.';
 
 async function environment(locale, work) {
-	const keys = ['window', 'document', 'FormData', 'IS_REACT_ACT_ENVIRONMENT'];
+	const keys = ['window', 'document', 'FormData', 'fetch', 'IS_REACT_ACT_ENVIRONMENT'];
 	const saved = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
 	const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
 	Object.assign(global, { window: dom.window, document: dom.window.document, FormData: dom.window.FormData });
@@ -56,7 +61,8 @@ async function environment(locale, work) {
 		if (state.error) throw state.error;
 		return {};
 	};
-	const Editor = ({ onChange, onReady }) => {
+	const Editor = ({ onChange, onReady, onError }) => {
+		state.editorError = onError;
 		React.useEffect(() => {
 			onReady(true);
 			onChange('A synthetic story');
@@ -133,10 +139,12 @@ async function environment(locale, work) {
 	const click = (key) => act(async () => button(key).click());
 	const send = (form) =>
 		act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
-	const upload = () =>
-		act(async () =>
-			document.querySelector('input[type="file"]').dispatchEvent(new window.Event('change', { bubbles: true })),
-		);
+	const upload = (...files) =>
+		act(async () => {
+			const input = document.querySelector('input[type="file"]');
+			if (files.length) Object.defineProperty(input, 'files', { configurable: true, value: files });
+			input.dispatchEvent(new window.Event('change', { bubbles: true }));
+		});
 	try {
 		await work({ shared, state, scrolled, render, submit, click, button, send, upload });
 	} finally {
@@ -195,6 +203,98 @@ for (const locale of locales) {
 				assert.deepEqual(await submit(signup, error), expected(locale, error));
 		}));
 }
+// The real upload helper. Only the API reply is replaced.
+const realUploads = (reply) => {
+	global.fetch = reply;
+	return load('libs/uploads/index.ts', {
+		'../auth/token': { getJwtToken: () => 'token', tokenIdentity: () => 'member' },
+		'../auth/runtime': { ensureAccessToken: async () => 'token', clearAuthentication: () => {} },
+		'../triplink/errors': load('libs/triplink/errors.ts'),
+	});
+};
+const refused = (code, message) => async () => ({
+	ok: true,
+	json: async () => ({ data: null, errors: [{ message, extensions: { code } }] }),
+});
+const photoFile = () => new window.File(['not an image'], 'photo.jpg', { type: 'image/jpeg' });
+const newText = (locale, key) => {
+	const text = dictionaries[locale][key];
+	assert.ok(text, `${locale} has no text for "${key}"`);
+	if (locale === 'en') assert.equal(text, key);
+	else assert.notEqual(text, key);
+	return text;
+};
+for (const locale of locales) {
+	test(`the photo buttons explain a rejected image (${locale})`, () =>
+		environment(locale, async ({ shared, render, upload }) => {
+			shared['../../uploads'] = realUploads(refused(...wrongImage));
+			for (const [file, component, props] of [
+				['libs/components/triplink/Members.tsx', 'ProfileForm', { member }],
+				['libs/components/triplink/TourManagement.tsx', 'TourForm', { tour, onSaved: async () => {} }],
+				['libs/components/triplink/Community.tsx', 'ArticleForm', { onSaved: async () => {} }],
+			]) {
+				await render(load(file, shared)[component], props);
+				await upload(photoFile());
+				assert.deepEqual(
+					messages().map((message) => message.textContent),
+					[newText(locale, imageText)],
+					component,
+				);
+			}
+		}));
+	test(`the article form explains a wrong title (${locale})`, () =>
+		environment(locale, async ({ shared, render, submit }) => {
+			const { ArticleForm } = load('libs/components/triplink/Community.tsx', shared);
+			await render(ArticleForm, { onSaved: async () => {} });
+			for (const message of [
+				shortTitle[1],
+				'articleTitle must be shorter than or equal to 50 characters',
+				'articleTitle must be longer than or equal to 3 and shorter than or equal to 50 characters',
+			])
+				assert.deepEqual(await submit({ title: 'ab   ' }, ['BAD_REQUEST', message]), [newText(locale, titleText)]);
+		}));
+}
+test('a failed upload has the same texts as other requests, and a good upload still works', () =>
+	environment('en', async () => {
+		const failure = (reply) => realUploads(reply).uploadImages([photoFile()], 'member');
+		const offline = 'Unable to reach the server. Please retry.';
+		for (const [reply, text] of [
+			[refused(...wrongImage), imageText],
+			[refused('UNAUTHENTICATED', 'This session is no longer active.'), 'Please login again.'],
+			[refused('FORBIDDEN', 'This account is not available!'), 'You do not have permission for this action.'],
+			[refused('INTERNAL_SERVER_ERROR', 'Upload failed!'), 'Something went wrong!'],
+			[async () => Promise.reject(new TypeError('Failed to fetch')), offline],
+			[async () => ({ ok: false, json: async () => JSON.parse('<html>') }), offline],
+			[async () => ({ ok: true, json: async () => ({ data: null }) }), 'Upload failed'],
+		]) {
+			await assert.rejects(failure(reply), { message: text });
+			assert.ok(dictionaries.en[text], text);
+		}
+		const good = async () => ({ ok: true, json: async () => ({ data: { imagesUploader: ['uploads/member/a.jpg'] } }) });
+		assert.deepEqual(await failure(good), ['uploads/member/a.jpg']);
+	}));
+test('a message below the article editor is translated and scrolled into view every time', () =>
+	environment('kr', async ({ shared, state, scrolled, render, send }) => {
+		const text = 'Write at least 3 characters of article text.';
+		shared['./articleFormat'] = { articleContentError: () => text };
+		const { ArticleForm } = load('libs/components/triplink/Community.tsx', shared);
+		await render(ArticleForm, { onSaved: async () => {} });
+		const shown = (key) => {
+			assert.deepEqual(
+				messages().map((message) => message.textContent),
+				[dictionaries.kr[key]],
+			);
+			assertScrolled(scrolled, key);
+		};
+		for (let press = 0; press < 2; press++) {
+			await send(document.querySelector('form'));
+			shown(text);
+		}
+		await act(async () => state.editorError(imageText));
+		shown(imageText);
+		await act(async () => state.editorError('Server detail in English'));
+		shown('Something went wrong!');
+	}));
 test('an ended session and other conflicts keep their own guidance', () => {
 	const { errorMessage } = load('libs/triplink/errors.ts');
 	const ended = apiError('UNAUTHENTICATED', 'You are not authenticated, please login first!');
@@ -205,13 +305,20 @@ test('an ended session and other conflicts keep their own guidance', () => {
 const messages = () => [
 	...document.querySelectorAll('[role="alert"]:is([data-severity="error"], [data-severity="success"])'),
 ];
-// The only message on the page is directly before the given element, and the page was moved just far enough to show it.
+// The page was moved once, just far enough to show the message. Elements are compared with ===, because printing one
+// after a failed deepEqual takes minutes.
+const assertScrolled = (scrolled, label = '') => {
+	assert.equal(scrolled.length, 1, `${label}: scrolled once`);
+	const { element, ...options } = scrolled.pop();
+	assert.ok(element === messages()[0], `${label}: scrolled to the message`);
+	assert.deepEqual(options, { block: 'nearest' }, label);
+};
+// The only message on the page is directly before the given element, and it was scrolled into view.
 const assertBefore = (scrolled, element, severity = 'error', label = '') => {
 	assert.equal(messages().length, 1, `${label}: one message`);
 	assert.equal(messages()[0].dataset.severity, severity, label);
 	assert.ok(element.previousElementSibling?.contains(messages()[0]), `${label}: the message is not beside the button`);
-	assert.equal(scrolled.length, 1, `${label}: scrolled once`);
-	assert.deepEqual(scrolled.pop(), { element: messages()[0], block: 'nearest' }, label);
+	assertScrolled(scrolled, label);
 };
 const failure = apiError(...samePassword);
 const tour = {

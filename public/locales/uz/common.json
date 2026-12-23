@@ -1016,6 +1016,8 @@
 	"Invalid link": "Havola noto‘g‘ri",
 	"Select 1–10 images.": "1–10 ta rasm tanlang.",
 	"Use JPEG/PNG images up to 15,000,000 bytes each.": "Har biri 15 000 000 baytdan oshmaydigan JPEG/PNG rasmlardan foydalaning.",
+	"A selected file is not a real JPEG or PNG image, or its name has the wrong ending. Choose another file.": "Tanlangan fayl haqiqiy JPEG yoki PNG rasm emas yoki uning kengaytmasi mos kelmaydi. Boshqa fayl tanlang.",
+	"The title needs 3–50 characters. Spaces at the start and end do not count.": "Sarlavha 3–50 belgidan iborat bo‘lishi kerak. Boshidagi va oxiridagi bo‘sh joylar hisobga olinmaydi.",
 	"Please login first.": "Avval hisobingizga kiring.",
 	"Authentication changed. Please retry.": "Hisobga kirish holati o‘zgardi. Qayta urinib ko‘ring.",
 	"Upload failed": "Faylni yuklab bo‘lmadi",

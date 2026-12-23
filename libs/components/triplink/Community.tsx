@@ -1,5 +1,5 @@
 import { useTranslation } from 'next-i18next';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -44,7 +44,12 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 	const photo = useAction({ reveal: true });
 	const [image, setImage] = useState(article?.articleImage ?? '');
 	const [content, setContent] = useState(article?.articleContent ?? '');
-	const [contentError, setContentError] = useState('');
+	// A new object each time, so that a repeated mistake scrolls to its message again.
+	const [contentError, setContentError] = useState<{ text: string } | null>(null);
+	const contentMessage = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (contentError) contentMessage.current?.scrollIntoView({ block: 'nearest' });
+	}, [contentError]);
 	const [editorReady, setEditorReady] = useState(false);
 	const [uploadBusy, setUploadBusy] = useState(false);
 	const busy = action.busy || photo.busy || uploadBusy;
@@ -59,8 +64,8 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 				event.preventDefault();
 				if (busy || !editorReady) return;
 				const error = articleContentError(content);
-				if (error) { setContentError(error); return; }
-				setContentError('');
+				if (error) { setContentError({ text: error }); return; }
+				setContentError(null);
 				const data = new FormData(event.currentTarget);
 				void action.run(async () => {
 					const input = {
@@ -90,9 +95,13 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 				inputProps={{ minLength: 3, maxLength: 50 }}
 			/>
 			<Teditor key={article?._id ?? 'new'} initialContent={article?.articleContent ?? ''} disabled={action.busy || photo.busy}
-				onChange={(value) => { setContent(value); setContentError(''); }} onReady={setEditorReady}
-				onUploadBusy={setUploadBusy} onError={setContentError} />
-			{contentError && <Alert severity="error">{t(contentError)}</Alert>}
+				onChange={(value) => { setContent(value); setContentError(null); }} onReady={setEditorReady}
+				onUploadBusy={setUploadBusy} onError={(text) => setContentError({ text })} />
+			{contentError && (
+				<Alert ref={contentMessage} className="triplink-form-message" severity="error">
+					{t(contentError.text, { defaultValue: t('Something went wrong!') })}
+				</Alert>
+			)}
 			{photo.feedback}
 			<Button component="label" variant="outlined" disabled={busy}>
 				{t('Upload article image')}

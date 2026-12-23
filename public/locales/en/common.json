@@ -1016,6 +1016,8 @@
 	"Invalid link": "Invalid link",
 	"Select 1–10 images.": "Select 1–10 images.",
 	"Use JPEG/PNG images up to 15,000,000 bytes each.": "Use JPEG/PNG images up to 15,000,000 bytes each.",
+	"A selected file is not a real JPEG or PNG image, or its name has the wrong ending. Choose another file.": "A selected file is not a real JPEG or PNG image, or its name has the wrong ending. Choose another file.",
+	"The title needs 3–50 characters. Spaces at the start and end do not count.": "The title needs 3–50 characters. Spaces at the start and end do not count.",
 	"Please login first.": "Please login first.",
 	"Authentication changed. Please retry.": "Authentication changed. Please retry.",
 	"Upload failed": "Upload failed",

@@ -25,6 +25,10 @@ export function errorMessage(error: unknown): string {
 			case 'INTERNAL_SERVER_ERROR':
 				return 'Something went wrong!';
 			default:
+				if (graphql.message === 'Please provide jpg, jpeg or png images!')
+					return 'A selected file is not a real JPEG or PNG image, or its name has the wrong ending. Choose another file.';
+				if (graphql.message.startsWith('articleTitle must be '))
+					return 'The title needs 3–50 characters. Spaces at the start and end do not count.';
 				return graphql.message;
 		}
 	}
