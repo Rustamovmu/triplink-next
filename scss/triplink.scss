@@ -3587,8 +3587,7 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
   .MuiOutlinedInput-notchedOutline { border-color: #c8dbdb; }
   .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline { border-color: #82aaa5; }
   .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color: #135e57; }
-  // The inherited theme fixes every input to 48px, including multiline fields.
-  .MuiOutlinedInput-root.MuiInputBase-multiline { height: auto; align-items: flex-start; padding: 16px; }
+  .MuiOutlinedInput-root.MuiInputBase-multiline { align-items: flex-start; padding: 16px; }
   textarea.MuiInputBase-input { line-height: 1.7; overflow-wrap: anywhere; }
  }
  .triplink-article-form { background: white; border: 1px solid #d4e3e2; border-radius: 14px; padding: 28px; }

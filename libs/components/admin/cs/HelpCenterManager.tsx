@@ -255,6 +255,7 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 								required
 								multiline
 								minRows={6}
+								maxRows={12}
 								label={t('Content')}
 								value={content}
 								onChange={(e) => setContent(e.target.value)}

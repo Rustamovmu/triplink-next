@@ -187,6 +187,12 @@ export const light = {
 					backgroundColor: '#fff',
 					input: {},
 				},
+				// Grows with its text. One line is as high as the other fields.
+				multiline: {
+					height: 'auto',
+					minHeight: '48px',
+					padding: '12.5px 14px',
+				},
 				notchedOutline: {
 					padding: '8px',
 					top: '-9px',
