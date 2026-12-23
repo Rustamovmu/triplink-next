@@ -277,6 +277,7 @@
 	"Discount price cannot exceed price.": "할인 가격은 원래 가격을 초과할 수 없습니다.",
 	"Check departure dates and seats.": "출발 날짜와 좌석 수를 확인하세요.",
 	"Itinerary days must be unique and within tour duration, with a title and description.": "일정 날짜는 중복 없이 투어 기간 내에 있어야 하며 제목과 설명이 필요합니다.",
+	"A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.": "승인을 기다리는 투어에는 사진, 출발 일정, 여행 일정이 필요합니다. 삭제하려면 먼저 투어를 초안으로 되돌려 주세요.",
 	"At most 20 tour images.": "투어 이미지는 최대 20장입니다.",
 	"Both passwords must have at least eight characters.": "두 비밀번호 모두 8자 이상이어야 합니다.",
 	"Profile update failed": "프로필을 저장하지 못했습니다.",

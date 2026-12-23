@@ -277,6 +277,7 @@
 	"Discount price cannot exceed price.": "Discount price cannot exceed price.",
 	"Check departure dates and seats.": "Check departure dates and seats.",
 	"Itinerary days must be unique and within tour duration, with a title and description.": "Itinerary days must be unique and within tour duration, with a title and description.",
+	"A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.": "A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.",
 	"At most 20 tour images.": "At most 20 tour images.",
 	"Both passwords must have at least eight characters.": "Both passwords must have at least eight characters.",
 	"Profile update failed": "Profile update failed",

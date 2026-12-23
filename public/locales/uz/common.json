@@ -277,6 +277,7 @@
 	"Discount price cannot exceed price.": "Chegirmali narx asosiy narxdan oshmasligi kerak.",
 	"Check departure dates and seats.": "Jo‘nash sanalari va joylar sonini tekshiring.",
 	"Itinerary days must be unique and within tour duration, with a title and description.": "Marshrut kunlari takrorlanmasligi, sayohat davomiyligi doirasida bo‘lishi hamda sarlavha va tavsifga ega bo‘lishi kerak.",
+	"A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.": "Tasdiqlanishini kutayotgan sayohatda rasmlar, jo‘nash sanalari va marshrut bo‘lishi kerak. Ularni olib tashlamoqchi bo‘lsangiz, avval sayohatni qoralamaga qaytaring.",
 	"At most 20 tour images.": "Ko‘pi bilan 20 ta sayohat rasmi.",
 	"Both passwords must have at least eight characters.": "Har ikkala parol kamida sakkiz belgidan iborat bo‘lishi kerak.",
 	"Profile update failed": "Profilni yangilab bo‘lmadi",

@@ -83,7 +83,7 @@ export function tourToInput(tour: Tour): TourInput {
 		tourExcludedServices: tour.tourExcludedServices,
 	};
 }
-export function validateTour(input: TourInput) {
+export function validateTour(input: TourInput, waiting = false) {
 	if (input.tourTitle.trim().length < 5 || input.tourDescription.trim().length < 20)
 		throw new Error('Title needs 5 characters and description needs 20 characters.');
 	if (input.tourDiscountPrice !== undefined && input.tourDiscountPrice > input.tourPrice)
@@ -106,6 +106,10 @@ export function validateTour(input: TourInput) {
 		)
 	)
 		throw new Error('Itinerary days must be unique and within tour duration, with a title and description.');
+	if (waiting && (!input.tourImages.length || !input.tourAvailableDates.length || !input.tourItinerary.length))
+		throw new Error(
+			'A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.',
+		);
 }
 const localDate = (value: string) => {
 	if (!value) return '';
@@ -139,7 +143,7 @@ export function TourForm({
 				...form,
 				tourAvailableSeats: form.tourAvailableDates.reduce((sum, item) => sum + item.availableSeats, 0),
 			};
-			validateTour(input);
+			validateTour(input, tour?.tourStatus === 'PENDING');
 			if (tour)
 				await reloadIfRefused(() => update({ variables: { input: { ...input, tourId: tour._id } } }), onRefused);
 			else await create({ variables: { input } });

@@ -216,3 +216,41 @@ test('an agent has no approval, and learns that a tour was published during an e
 		assert.ok(page.button('Resubmit for approval'), 'the list shows the published tour');
 		assert.equal(page.button('Edit draft'), undefined);
 	}));
+
+for (const [content, remove, empty] of [
+	['photos', 'Remove image', { tourImages: [] }],
+	['departures', 'Remove departure', { tourAvailableDates: [], tourAvailableSeats: 0 }],
+	['itinerary', 'Remove day', { tourItinerary: [] }],
+])
+	test(`a waiting tour keeps its ${content}, and a draft can lose them`, () =>
+		environment(async ({ state, page, until }) => {
+			state.rows = [tour('First'), tour('Second', { tourStatus: 'DRAFT' })];
+			await page.show('AGENT', 'OwnedTours');
+			const removeAll = async (title) => {
+				page.button('Edit draft', page.card(title)).click();
+				await until(() => page.button('Save draft'), 'tour form');
+				while (page.button(remove)) {
+					page.button(remove).click();
+					await page.settle();
+				}
+				page.send();
+			};
+			await removeAll('First');
+			await until(
+				() =>
+					page
+						.texts()
+						.includes(
+							'A tour that is waiting for approval needs photos, departures and an itinerary. Return it to draft if you want to remove them.',
+						),
+				'the reason',
+			);
+			assert.equal(state.requests.length, 0, 'nothing is sent');
+			page.button('Back to tours').click();
+			await until(() => page.card('Second'), 'the list');
+			await removeAll('Second');
+			await page.message('Saved');
+			const { input } = state.requests[0].variables;
+			assert.equal(input.tourId, 'Second');
+			for (const [field, value] of Object.entries(empty)) assert.deepEqual(input[field], value);
+		}));
