@@ -62,7 +62,7 @@ const booking = (code, values = {}) => ({
 	totalPrice: 200,
 	tourId: 'tour',
 	tourDateId: 'date',
-	tourData: { tourTitle: 'A tour', tourStatus: 'ACTIVE', tourAvailableDates: [] },
+	tourData: { tourTitle: 'A tour', tourStatus: 'ACTIVE', tourAvailableDates: [{ _id: 'date' }] },
 	...values,
 });
 const past = { selectedDate: day(-3), selectedEndDate: day(-2) };
@@ -170,6 +170,52 @@ test('a booking without its departure says that it can only be rejected, and it 
 		assert.match(page.card('TL-1').textContent, /Booking status: REJECTED/);
 		assert.deepEqual(page.texts(), ['Saved']);
 	}));
+const hintText =
+	'The booked departure was moved or removed, so the agent can no longer confirm this booking. You can cancel it below.';
+test('a traveler sees on the booking that its departure is gone, and can cancel it', () =>
+	environment(async ({ state, page }) => {
+		const moved = { tourDateId: 'before' };
+		state.rows = [
+			booking('TL-GONE', moved),
+			booking('TL-KEPT'),
+			booking('TL-DONE', { ...moved, bookingStatus: 'REJECTED' }),
+			booking('TL-PAST', { ...moved, ...past }),
+			booking('TL-NONE', { ...moved, tourData: null }),
+		];
+		await page.show('USER', 'BookingsPanel');
+		await page.settle();
+		assert.deepEqual(page.texts(), [hintText]);
+		const card = page.card('TL-GONE');
+		const hint = page.messages()[0];
+		assert.ok(card.contains(hint), 'on the booking without its departure');
+		assert.ok(isBelow(page.field('Reason (3–500 characters)', card), hint), 'above the reason');
+		assert.ok(isBelow(page.button('Cancel unpaid booking', card), hint), 'above the button');
+
+		await page.choose('Reason (3–500 characters)', 'The date has changed', card);
+		state.answer = () => {
+			state.rows = [booking('TL-GONE', { ...moved, bookingStatus: 'CANCELLED' }), ...state.rows.slice(1)];
+		};
+		page.button('Cancel unpaid booking', page.card('TL-GONE')).click();
+		await page.message('Saved');
+	}));
+test('agents and admins do not get the hint for travelers', () =>
+	environment(async ({ state, page }) => {
+		state.rows = [booking('TL-GONE', { tourDateId: 'before' })];
+		for (const type of ['AGENT', 'ADMIN']) {
+			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN' });
+			await page.settle();
+			assert.equal(page.cards().length, 1);
+			assert.deepEqual(page.texts(), [], type);
+		}
+	}));
+test('the hint for a missing departure is translated', () => {
+	const texts = ['en', 'kr', 'uz'].map(
+		(locale) => JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8'))[hintText],
+	);
+	assert.equal(texts[0], hintText);
+	assert.ok(texts.every(Boolean));
+	assert.equal(new Set(texts).size, 3);
+});
 test('an unreachable server does not replace the booking list with an error', () =>
 	environment(async ({ state, page }) => {
 		state.rows = [booking('TL-1')];

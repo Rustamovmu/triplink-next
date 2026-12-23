@@ -7,10 +7,11 @@ export function bookingActions(booking: Booking, role: Role, now = Date.now()) {
 	const confirmed = booking.bookingStatus === 'CONFIRMED';
 	const completed = booking.bookingStatus === 'COMPLETED';
 	const paid = booking.paymentStatus === 'PAID';
-	const end =
-		booking.selectedEndDate ??
-		booking.tourData?.tourAvailableDates.find((date) => date._id === booking.tourDateId)?.endDate;
+	const departure = booking.tourData?.tourAvailableDates.find((date) => date._id === booking.tourDateId);
+	const end = booking.selectedEndDate ?? departure?.endDate;
 	return {
+		// A moved or removed departure never gets its ID back, so the booking can no longer be confirmed.
+		departureGone: role === 'USER' && pending && unpaid && future && Boolean(booking.tourData) && !departure,
 		cancel: role === 'USER' && unpaid && future && (pending || confirmed),
 		pay: role === 'USER' && unpaid && future && confirmed && Boolean(active),
 		confirm: role === 'AGENT' && pending && unpaid && future && booking.tourData?.tourStatus === 'ACTIVE',

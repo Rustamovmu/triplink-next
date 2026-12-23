@@ -296,6 +296,13 @@ function BookingRow({
 							{t('Refund:')} {booking.refundReason}
 						</Typography>
 					)}
+					{acts.departureGone && (
+						<Alert severity="warning">
+							{t(
+								'The booked departure was moved or removed, so the agent can no longer confirm this booking. You can cancel it below.',
+							)}
+						</Alert>
+					)}
 					{(acts.cancel || acts.reject || acts.refund) && (
 						<TextField
 							label={t('Reason (3–500 characters)')}
