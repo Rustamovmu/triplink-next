@@ -10,12 +10,15 @@ export function errorMessage(error: unknown): string {
 	if (graphql) {
 		switch (graphql.extensions?.code) {
 			case 'UNAUTHENTICATED':
+				// A failed sign-in, not an ended session.
+				if (graphql.message === 'Invalid nickname or password!') return graphql.message;
 				return 'Please login again.';
 			case 'FORBIDDEN':
 				return 'You do not have permission for this action.';
 			case 'NOT_FOUND':
 				return 'This record is unavailable.';
 			case 'CONFLICT':
+				if (graphql.message === 'Nickname, email, or phone is already in use!') return graphql.message;
 				if (graphql.message === 'Cannot resubmit a tour with confirmed bookings.')
 					return 'This tour has confirmed bookings and cannot be resubmitted for approval.';
 				return 'This record changed. Refresh and try again.';
