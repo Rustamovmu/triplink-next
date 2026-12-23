@@ -2,7 +2,7 @@ import { useTranslation } from 'next-i18next';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useApolloClient, useMutation, useQuery, useReactiveVar } from '@apollo/client';
-import { Alert, Avatar, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
+import { Avatar, Button, Card, CardContent, Stack, TextField, Typography } from '@mui/material';
 import {
 	FAVORITES,
 	VISITED,
@@ -16,7 +16,16 @@ import {
 import { memberVar } from '../../../apollo/store';
 import { acceptAuth, refreshCurrentMember } from '../../auth';
 import { Member, MemberUpdate, totalOf } from '../../types/triplink';
-import { imageUrl, Pager, QueryState, useAction, usePublicReady } from './Common';
+import {
+	imageUrl,
+	Pager,
+	QueryState,
+	reloadIfRefused,
+	useAction,
+	useCardActions,
+	useExistingPage,
+	usePublicReady,
+} from './Common';
 import { TourGrid } from './Tours';
 import { validNewPassword } from '../../auth/security';
 import { uploadImages } from '../../uploads';
@@ -181,21 +190,31 @@ function FollowsList({ memberId, following }: { memberId: string; following: boo
 	const [page, setPage] = useState(1);
 	const current = useReactiveVar(memberVar);
 	const client = useApolloClient();
-	const action = useAction();
 	const [toggle] = useMutation(FOLLOW_TOGGLE);
 	const query = useQuery(following ? FOLLOWINGS : FOLLOWERS, {
 		variables: { input: { page, limit: 12, search: { memberId } } },
 		fetchPolicy: 'network-only',
 		notifyOnNetworkStatusChange: true,
 	});
+	const list = query.data?.result.list ?? [];
+	const gone = useExistingPage(page, setPage, query.data && totalOf(query.data.result));
+	const reload = async () => {
+		await refreshCurrentMember();
+		await client.refetchQueries({ include: [FOLLOWERS, FOLLOWINGS, MEMBER] });
+	};
+	const actions = useCardActions(
+		// Unavailable members have no card.
+		list.filter((row) => row.memberData).map((row) => row._id),
+		'',
+		reload,
+	);
 	return (
 		<Stack spacing={2} className="triplink-connections-list">
-			{action.feedback}
-			<QueryState loading={query.loading} error={query.error} retry={() => query.refetch()}>
-				{!query.data?.result.list.length && (
-					<Typography>{t(following ? 'Not following anyone yet.' : 'No followers yet.')}</Typography>
-				)}
-				{query.data?.result.list.map((row) => {
+			{actions.above}
+			{/* While the list reloads after an action, its cards and their messages stay in place. */}
+			<QueryState loading={gone || (query.loading && !query.data)} error={query.error} retry={() => query.refetch()}>
+				{!list.length && <Typography>{t(following ? 'Not following anyone yet.' : 'No followers yet.')}</Typography>}
+				{list.map((row) => {
 					const person = row.memberData;
 					if (!person) return <Typography key={row._id}>{t('Unavailable member')}</Typography>;
 					const name = person.memberFullname || person.memberNick;
@@ -224,28 +243,39 @@ function FollowsList({ memberId, following }: { memberId: string; following: boo
 									<Button
 										variant={row.isFollowing ? 'outlined' : 'contained'}
 										disableElevation
-										disabled={action.busy}
+										disabled={actions.busy}
 										aria-label={t(row.isFollowing ? 'Unfollow {{name}}' : 'Follow {{name}}', { name })}
 										aria-pressed={row.isFollowing}
 										onClick={() =>
-											void action.run(async () => {
-												const result = await toggle({ variables: { memberId: person._id } });
-												if (!result.data?.result) throw new Error('Follow request failed');
-												await refreshCurrentMember();
-												await client.refetchQueries({ include: [FOLLOWERS, FOLLOWINGS, MEMBER] });
-											}, row.isFollowing ? 'Member unfollowed' : 'Member followed')
+											void actions.card(row._id).run(
+												async () => {
+													const { data } = await toggle({ variables: { memberId: person._id } });
+													if (!data?.result) throw new Error('Follow request failed');
+													await reload();
+													return data.result.followed;
+												},
+												{ success: (followed) => (followed ? 'Member followed' : 'Member unfollowed') },
+											)
 										}
 									>
 										{t(row.isFollowing ? 'Unfollow' : 'Follow')}
 									</Button>
 								)}
 								{!current && <Link href="/account/join">{t('Log in to follow')}</Link>}
+								{actions.card(row._id).feedback}
 							</CardContent>
 						</Card>
 					);
 				})}
 			</QueryState>
-			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />
+			<Pager
+				page={page}
+				total={totalOf(query.data?.result)}
+				onChange={(value) => {
+					actions.clear();
+					setPage(value);
+				}}
+			/>
 		</Stack>
 	);
 }
@@ -255,14 +285,14 @@ export function FavoriteButton({ tourId, onChanged }: { tourId: string; onChange
 	const current = useReactiveVar(memberVar);
 	const client = useApolloClient();
 	const [saved, setSaved] = useState<boolean | null>(null);
-	const [error, setError] = useState('');
+	const [error, setError] = useState<Error>();
 	const [attempt, setAttempt] = useState(0);
-	const action = useAction();
+	const action = useAction({ reveal: true });
 	const [toggle] = useMutation(FAVORITE_TOGGLE);
 	useEffect(() => {
 		let active = true;
 		setSaved(null);
-		setError('');
+		setError(undefined);
 		if (!current?._id || current.memberType === 'ADMIN') return;
 		void (async () => {
 			try {
@@ -283,7 +313,7 @@ export function FavoriteButton({ tourId, onChanged }: { tourId: string; onChange
 				}
 				if (active) setSaved(found);
 			} catch (e) {
-				if (active) setError(e instanceof Error ? e.message : 'Unable to load favorites');
+				if (active) setError(e instanceof Error ? e : new Error('Unable to load favorites'));
 			}
 		})();
 		return () => {
@@ -291,28 +321,37 @@ export function FavoriteButton({ tourId, onChanged }: { tourId: string; onChange
 		};
 	}, [current, client, tourId, attempt]);
 	if (!current || current.memberType === 'ADMIN') return null;
+	const loadAgain = () => setAttempt((count) => count + 1);
+	const change = async () => {
+		const { data } = await toggle({ variables: { tourId } });
+		if (!data?.result) throw new Error('Favorite request failed');
+		setSaved(data.result.favorited);
+		await onChanged();
+		return data.result.favorited;
+	};
 	return (
 		<Stack spacing={1}>
-			{action.feedback}
-			{error && (
-				<Alert severity="error" action={<Button onClick={() => setAttempt(attempt + 1)}>{t('Retry')}</Button>}>
-					{error}
-				</Alert>
-			)}
 			<Button
 				variant="outlined"
 				disabled={action.busy || saved === null}
 				aria-pressed={saved ?? false}
 				onClick={() =>
-					void action.run(async () => {
-						const response = await toggle({ variables: { tourId } });
-						if (response.data) setSaved(response.data.result.favorited);
-						await onChanged();
-					})
+					void action.run(
+						() =>
+							reloadIfRefused(change, () => {
+								loadAgain();
+								return onChanged();
+							}),
+						(favorited) => (favorited ? 'Added to favorites' : 'Removed from favorites'),
+					)
 				}
 			>
 				{t(saved ? 'Remove favorite' : 'Save tour')}
 			</Button>
+			<QueryState loading={false} error={error} retry={loadAgain}>
+				{null}
+			</QueryState>
+			{action.feedback}
 		</Stack>
 	);
 }

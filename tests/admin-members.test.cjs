@@ -79,12 +79,13 @@ test('admin directory keeps server filters, paging, profile eligibility and inde
 				children,
 			),
 	};
+	const action = { busy: false, run: async (work) => work(), feedback: null };
 	const common = {
 		imageUrl: (v) => v,
 		QueryState: ({ children }) => children,
 		Pager: ({ onChange, limit }) =>
 			React.createElement('button', { 'data-limit': limit, onClick: () => onChange(2) }, 'Next page'),
-		useAction: () => ({ busy: false, run: async (callback) => callback(), feedback: null }),
+		useCardActions: () => ({ busy: false, above: null, clear: () => {}, card: () => action }),
 	};
 	const { AdminMembers, MemberRow } = load('libs/components/triplink/AdminMembers.tsx', {
 		react: React,
@@ -156,7 +157,7 @@ test('admin directory keeps server filters, paging, profile eligibility and inde
 		const selectors = document.querySelectorAll('[aria-label="Role"]');
 		assert.equal(selectors[1].disabled, true);
 		await act(async () =>
-			root.render(React.createElement(MemberRow, { member: agent, refetch: async () => refreshes++ })),
+			root.render(React.createElement(MemberRow, { member: agent, action, refetch: async () => refreshes++ })),
 		);
 		await set('Role', 'USER');
 		await click('Save member');
@@ -167,7 +168,7 @@ test('admin directory keeps server filters, paging, profile eligibility and inde
 		await click('Reset changes');
 		assert.equal(document.querySelector('[aria-label="Nickname"]').value, 'Guide');
 		await act(async () =>
-			root.render(React.createElement(MemberRow, { key: 'self', member, refetch: async () => {} })),
+			root.render(React.createElement(MemberRow, { key: 'self', member, action, refetch: async () => {} })),
 		);
 		assert.equal(document.querySelector('[aria-label="Role"]').disabled, true);
 		assert.equal(document.querySelector('[aria-label="Status"]').disabled, true);

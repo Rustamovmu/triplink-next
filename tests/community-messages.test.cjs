@@ -329,7 +329,7 @@ test('the comment form and the comments show one message at a time', () =>
 	}));
 test('a saved article shows its message on its card, or above the list when it left the category', () =>
 	environment(async (site) => {
-		const { state, page, until } = site;
+		const { state, page, until, scrolled } = site;
 		await open(site, actions[3]);
 		state.answer = ({ input }) => {
 			state.rows = [state.rows[0], { ...state.rows[1], ...input }];
@@ -347,12 +347,43 @@ test('a saved article shows its message on its card, or above the list when it l
 		};
 		const message = await save('title', 'Second, with a new title');
 		assert.ok(page.card('Second, with a new title').contains(message));
+		assert.ok(scrolled.at(-2)?.element === page.card('Second, with a new title'), 'the title is visible as well');
 
 		await page.choose('Category', 'FREE');
 		await page.settle();
 		const above = await save('category', 'NEWS');
 		assert.equal(page.cards().length, 1);
 		assert.ok(isBelow(page.card('First'), above));
+	}));
+test('the comments of an article open inside it, and the same button closes them', () =>
+	environment(async ({ state, page, until }) => {
+		state.rows = [article('First', { articleComments: 1 }), article('Second'), comment('Reader')];
+		await page.show('ADMIN', 'ArticlesList', { admin: true });
+		const shown = (card) => card.textContent.includes('Reader');
+		const [first, card] = [page.card('First'), page.card('Second')];
+		const button = page.button('Moderate comments', card);
+		assert.equal(button.getAttribute('aria-expanded'), 'false');
+		button.click();
+		await until(() => shown(card), 'the comments in the second article');
+		assert.equal(button.textContent, 'Close comments');
+		assert.equal(button.getAttribute('aria-expanded'), 'true');
+
+		page.button('Moderate comments', first).click();
+		await until(() => shown(first), 'the comments in the first article');
+		assert.ok(!shown(card), 'one article at a time');
+
+		// The number on the article changes with its comments.
+		state.answer = () => {
+			state.rows = [article('First'), state.rows[1]];
+		};
+		assert.match(first.textContent, /1 comments/);
+		const [, reader] = page.cards();
+		page.button('Delete', reader).click();
+		assert.ok(isBelow(await page.message('Saved'), page.button('Close comments', first)));
+		await until(() => /0 comments/.test(first.textContent), 'the new number');
+		page.button('Close comments', first).click();
+		await until(() => page.button('Moderate comments', first), 'the closed comments');
+		assert.deepEqual(page.texts(), []);
 	}));
 test('removing an article for good also closes its comments', () =>
 	environment(async (site) => {

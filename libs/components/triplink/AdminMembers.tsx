@@ -8,21 +8,30 @@ import SearchOutlined from '@mui/icons-material/SearchOutlined';
 import { ADMIN_MEMBERS, ADMIN_MEMBER_UPDATE } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
 import { Member, Role, MemberStatus, totalOf } from '../../types/triplink';
-import { imageUrl, Pager, QueryState, useAction } from './Common';
-export function MemberRow({ member, refetch }: { member: Member; refetch: () => Promise<unknown> }) {
+import { CardActions, imageUrl, Pager, QueryState, useCardActions } from './Common';
+export function MemberRow({
+	member,
+	action,
+	refetch,
+}: {
+	member: Member;
+	action: CardActions;
+	refetch: () => Promise<unknown>;
+}) {
 	const { t } = useTranslation('common');
 
 	const current = useReactiveVar(memberVar);
-	const action = useAction();
 	const [role, setRole] = useState(member.memberType);
 	const [status, setStatus] = useState(member.memberStatus);
 	const [nick, setNick] = useState(member.memberNick);
 	const [update] = useMutation(ADMIN_MEMBER_UPDATE);
+	// The API accepts 3–30 characters and keeps an older name that has another length.
+	const newNick = nick.trim();
+	const renamed = newNick !== member.memberNick;
 	return (
 		<Card variant="outlined" className="admin-member-editor">
 			<CardContent>
 				<Stack spacing={2}>
-					{action.feedback}
 					<Typography>
 						{member.memberFullname || member.memberNick} · {member.memberTours} {t('tours ·')} {member.memberReviews}{' '}
 						{t('reviews')}
@@ -31,7 +40,7 @@ export function MemberRow({ member, refetch }: { member: Member; refetch: () => 
 						label={t('Nickname')}
 						value={nick}
 						onChange={(e) => setNick(e.target.value)}
-						inputProps={{ minLength: 3, maxLength: 20 }}
+						inputProps={{ minLength: 3, maxLength: Math.max(30, member.memberNick.length) }}
 					/>
 					<Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
 						<TextField
@@ -77,9 +86,9 @@ export function MemberRow({ member, refetch }: { member: Member; refetch: () => 
 							variant="contained"
 							disabled={
 								action.busy ||
-								nick.trim().length < 3 ||
-								nick.trim().length > 20 ||
-								(nick.trim() === member.memberNick && role === member.memberType && status === member.memberStatus)
+								(renamed
+									? newNick.length < 3 || newNick.length > 30
+									: role === member.memberType && status === member.memberStatus)
 							}
 							onClick={() =>
 								void action.run(async () => {
@@ -87,7 +96,8 @@ export function MemberRow({ member, refetch }: { member: Member; refetch: () => 
 										variables: {
 											input: {
 												memberId: member._id,
-												memberNick: nick.trim(),
+												// Without a change it is left out, because the member can have a new one by now.
+												...(renamed ? { memberNick: newNick } : {}),
 												...(member._id !== current?._id ? { memberType: role, memberStatus: status } : {}),
 											},
 										},
@@ -99,6 +109,7 @@ export function MemberRow({ member, refetch }: { member: Member; refetch: () => 
 							{t('Save member')}
 						</Button>
 					</div>
+					{action.feedback}
 				</Stack>
 			</CardContent>
 		</Card>
@@ -112,7 +123,6 @@ export function AdminMembers() {
 	const [status, setStatus] = useState<MemberStatus | ''>('');
 	const [limit, setLimit] = useState(12);
 	const [editing, setEditing] = useState<string | null>(null);
-	const tools = useAction();
 	const query = useQuery(ADMIN_MEMBERS, {
 		variables: {
 			input: {
@@ -126,6 +136,21 @@ export function AdminMembers() {
 	});
 	const members = query.data?.result.list || [];
 	const total = totalOf(query.data?.result);
+	const actions = useCardActions(
+		// "Copy ID" has its message below the member, "Save member" in the open editor.
+		// After a failed reload no members are shown, so the message is above the explanation of the table.
+		query.error ? [] : members.flatMap((member) => [member._id, `editor-${member._id}`]),
+		[page, limit, text, role, status, editing].join(),
+		() => query.refetch(),
+	);
+	const copyId = async (memberId: string) => {
+		try {
+			await navigator.clipboard.writeText(memberId);
+		} catch {
+			// The browser explains this in technical English.
+			throw new Error('Could not copy the member ID. Allow clipboard access in your browser and try again.');
+		}
+	};
 	const clear = () => {
 		setText('');
 		setRole('');
@@ -149,8 +174,12 @@ export function AdminMembers() {
 				<Button
 					variant="outlined"
 					startIcon={<RefreshOutlined />}
-					disabled={query.loading || tools.busy}
-					onClick={() => void tools.run(() => query.refetch(), null)}
+					disabled={query.loading || actions.busy}
+					onClick={() => {
+						actions.clear();
+						// The table explains a failure.
+						query.refetch().catch(() => undefined);
+					}}
 				>
 					{t('Refresh')}
 				</Button>
@@ -238,8 +267,14 @@ export function AdminMembers() {
 						</button>
 					))}
 				</div>
-				{tools.feedback}
-				<QueryState loading={query.loading} error={query.error} empty={!members.length} retry={() => query.refetch()}>
+				{actions.above}
+				{/* While the table reloads, its rows and their messages stay in place. */}
+				<QueryState
+					loading={query.loading && !query.data}
+					error={query.error}
+					empty={!members.length}
+					retry={() => query.refetch()}
+				>
 					<div className="admin-member-table-scroll">
 						<table className="admin-member-table">
 							<caption className="admin-sr-only">{t('Member management')}</caption>
@@ -254,7 +289,7 @@ export function AdminMembers() {
 							</thead>
 							<tbody>
 								{members.map((member) => (
-									<React.Fragment key={member._id + member.updatedAt}>
+									<React.Fragment key={member._id}>
 										<tr>
 											<td>
 												<div className="admin-member-identity">
@@ -312,7 +347,9 @@ export function AdminMembers() {
 													<Button
 														size="small"
 														onClick={() =>
-															void tools.run(() => navigator.clipboard.writeText(member._id), 'Member ID copied')
+															void actions
+																.card(member._id)
+																.run(() => copyId(member._id), { success: 'Member ID copied' })
 														}
 													>
 														{t('Copy ID')}
@@ -320,11 +357,22 @@ export function AdminMembers() {
 												</div>
 											</td>
 										</tr>
+										{actions.card(member._id).feedback && (
+											<tr>
+												<td colSpan={6}>{actions.card(member._id).feedback}</td>
+											</tr>
+										)}
 										{editing === member._id && (
 											<tr>
 												<td colSpan={6}>
 													<div id={`editor-${member._id}`}>
-														<MemberRow member={member} refetch={() => query.refetch()} />
+														<MemberRow
+															// Starts again with the current values after a change.
+															key={member.updatedAt}
+															member={member}
+															action={actions.card(`editor-${member._id}`)}
+															refetch={() => query.refetch().catch(() => undefined)}
+														/>
 													</div>
 												</td>
 											</tr>

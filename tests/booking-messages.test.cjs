@@ -399,7 +399,7 @@ test('the tour message moves above a filtered list and goes away when a tour is 
 		assert.deepEqual(page.texts(), []);
 	}));
 test('a saved tour draft shows its message on its card', () =>
-	environment(async ({ state, page, until }) => {
+	environment(async ({ state, page, until, scrolled }) => {
 		const draft = {
 			tourStatus: 'DRAFT',
 			tourDescription: 'Two days in the old city',
@@ -422,6 +422,7 @@ test('a saved tour draft shows its message on its card', () =>
 		const message = await page.message('Saved');
 		await page.settle();
 		assert.ok(page.card('Second tour, with a new title').contains(message));
+		assert.ok(scrolled.at(-2)?.element === page.card('Second tour, with a new title'), 'the title is visible as well');
 		assert.deepEqual(page.texts(), ['Saved']);
 	}));
 test('booking statuses have readable English names', () => {

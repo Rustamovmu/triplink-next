@@ -4714,8 +4714,14 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
 .triplink-security h3 { font-family: 'TripLink Outfit', sans-serif; font-size: 23px; margin: 0 0 12px; }
 .triplink-security p { color: #506d75; font-size: 14px; line-height: 1.7; margin: 12px 0 20px; }
 .triplink-security .MuiStack-root { max-width: 560px; }
-// Keeps a message that is scrolled into view clear of the fixed header and the chat buttons.
-.triplink-form-message { scroll-margin: 104px 0 88px; }
+// Keeps a message, or the card with it, clear of the fixed header and the chat buttons when it is scrolled into view.
+.triplink-form-message, .triplink-message-card { scroll-margin: 120px 0 88px; }
+.triplink-connection .triplink-form-message { width: 100%; }
+.triplink-agents__card .triplink-form-message { margin-bottom: 10px; }
+.triplink-agents__directory > .triplink-form-message { margin-bottom: 18px; }
+.admin-member-directory > .triplink-form-message { margin: 0 16px 20px; }
+// A phone shows only a part of the table. This message fits into that part, below the button on the right.
+.admin-member-table .triplink-form-message { width: min(320px, calc(100vw - 60px)); margin-left: auto; }
 .triplink-profile-form__photo .triplink-form-message, .triplink-tour-form__photos > .triplink-form-message { margin-bottom: 12px; }
 .triplink-security > .MuiAlert-root, .triplink-security > section > .MuiAlert-root { margin: 20px 0; }
 .triplink-security__providers, .triplink-security__events { list-style: none; margin: 20px 0; padding: 0; }

@@ -20,12 +20,20 @@ import {
 	UPDATE_HELP_ENTRY,
 	REMOVE_HELP_ENTRY,
 } from '../../../../apollo/admin/triplink';
-import { FaqTopic, HelpEntry, HelpKind, HelpStatus } from '../../../types/triplink';
-import { displayDate, Pager, QueryState, useAction } from '../../triplink/Common';
+import { FaqTopic, HelpEntry, HelpKind, HelpStatus, totalOf } from '../../../types/triplink';
+import {
+	displayDate,
+	lastPage,
+	Pager,
+	QueryState,
+	useAction,
+	useCardActions,
+	useExistingPage,
+} from '../../triplink/Common';
 import { topicLabels, topics } from '../../cs/Faq';
 export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 	const { t, i18n } = useTranslation('common');
-	const action = useAction();
+	const form = useAction({ reveal: true });
 	const [page, setPage] = useState(1);
 	const [text, setText] = useState('');
 	const [status, setStatus] = useState<HelpStatus | ''>('');
@@ -54,33 +62,60 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 	const [create] = useMutation(CREATE_HELP_ENTRY);
 	const [update] = useMutation(UPDATE_HELP_ENTRY);
 	const [remove] = useMutation(REMOVE_HELP_ENTRY);
+	const list = query.data?.result.list ?? [];
+	const gone = useExistingPage(page, setPage, query.data && totalOf(query.data.result));
+	const actions = useCardActions(
+		// After a failed reload no entries are shown, so the message is above the explanation of the list.
+		query.error ? [] : list.map((entry) => entry._id),
+		[text, status, filterTopic].join(),
+		() => query.refetch(),
+	);
+	const busy = form.busy || actions.busy;
 	const open = (entry: HelpEntry | 'new') => {
+		form.clear();
+		actions.clear();
 		setEditing(entry);
 		setTitle(entry === 'new' ? '' : entry.noticeTitle);
 		setContent(entry === 'new' ? '' : entry.noticeContent);
 		setTopic(entry === 'new' ? 'OTHER' : entry.faqTopic || 'OTHER');
 		setPublication(entry === 'new' ? 'HOLD' : entry.noticeStatus);
 	};
-	const refresh = () => {
-		setPage(1);
-		void query.refetch().catch(() => {});
-	};
+	// The list explains a failed reload itself.
+	const reload = () => query.refetch().catch(() => undefined);
 	const save = () =>
-		action.run(async () => {
+		form.run(async () => {
+			if (!editing) return;
 			const fields = {
 				noticeTitle: title.trim(),
 				noticeContent: content.trim(),
 				noticeStatus: publication,
 				...(kind === 'FAQ' ? { faqTopic: topic } : {}),
 			};
-			if (editing === 'new') await create({ variables: { input: { noticeCategory: kind, ...fields } } });
-			else if (editing) await update({ variables: { input: { entryId: editing._id, ...fields } } });
+			const isNew = editing === 'new';
+			const { data } = isNew
+				? await create({ variables: { input: { noticeCategory: kind, ...fields } } })
+				: await update({ variables: { input: { entryId: editing._id, ...fields } } });
 			setEditing(null);
-			refresh();
+			// The window closes, so the message is shown on the entry.
+			void actions.card(data?.result._id ?? '').run(
+				async () => {
+					const current = await reload();
+					// A new FAQ is the last entry of the list, a new notice the first one.
+					if (isNew && current) setPage(kind === 'FAQ' ? lastPage(totalOf(current.data.result)) : 1);
+				},
+				{ whole: true },
+			);
+		}, null);
+	const removeEntry = (entry: HelpEntry) => {
+		// The window closes first, so that the answer can be shown on the entry or above the list.
+		setDeleting(null);
+		void actions.card(entry._id).run(async () => {
+			await remove({ variables: { entryId: entry._id } });
+			await reload();
 		});
+	};
 	return (
 		<Stack spacing={2} className="triplink-help-center">
-			{action.feedback}
 			<Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
 				<TextField
 					label={t('Search Help Center')}
@@ -124,18 +159,20 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 						))}
 					</TextField>
 				)}
-				<Button variant="contained" disabled={action.busy} onClick={() => open('new')}>
+				<Button variant="contained" disabled={busy} onClick={() => open('new')}>
 					{t(kind === 'FAQ' ? 'Create FAQ' : 'Create notice')}
 				</Button>
 			</Stack>
+			{/* A new entry can be on a page that is still loading. */}
+			{!query.loading && actions.above}
 			<QueryState
-				loading={query.loading}
+				loading={gone || query.loading}
 				error={query.error}
-				empty={!query.data?.result.list.length}
+				empty={!list.length}
 				retry={() => query.refetch()}
 			>
-				{query.data?.result.list.map((entry) => (
-					<Paper key={entry._id} variant="outlined" sx={{ p: 2 }}>
+				{list.map((entry) => (
+					<Paper key={entry._id} variant="outlined" sx={{ p: 2 }} className="triplink-message-card">
 						<Stack spacing={1}>
 							<Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
 								{entry.noticeTitle}
@@ -148,43 +185,49 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 								{t('Created')}: {displayDate(entry.createdAt, i18n.language)} · {t('Updated')}: {displayDate(entry.updatedAt, i18n.language)}
 							</Typography>
 							<Stack direction="row" spacing={1} flexWrap="wrap">
-								<Button disabled={action.busy} onClick={() => open(entry)}>
+								<Button disabled={busy} onClick={() => open(entry)}>
 									{t('Edit')}
 								</Button>
 								<Button
-									disabled={action.busy}
+									disabled={busy}
 									onClick={() =>
-										action.run(async () => {
-											try {
-												await update({
-													variables: {
-														input: {
-															entryId: entry._id,
-															noticeStatus: entry.noticeStatus === 'ACTIVE' ? 'HOLD' : 'ACTIVE',
-														},
-													},
-												});
-											} finally {
-												refresh();
-											}
+										void actions.card(entry._id).run(async () => {
+											const noticeStatus = entry.noticeStatus === 'ACTIVE' ? 'HOLD' : 'ACTIVE';
+											await update({ variables: { input: { entryId: entry._id, noticeStatus } } });
+											await reload();
 										})
 									}
 								>
 									{t(entry.noticeStatus === 'ACTIVE' ? 'Unpublish' : 'Publish')}
 								</Button>
-								<Button color="error" disabled={action.busy} onClick={() => setDeleting(entry)}>
+								<Button
+									color="error"
+									disabled={busy}
+									onClick={() => {
+										actions.clear();
+										setDeleting(entry);
+									}}
+								>
 									{t('Delete permanently')}
 								</Button>
 							</Stack>
+							{actions.card(entry._id).feedback}
 						</Stack>
 					</Paper>
 				))}
 			</QueryState>
-			<Pager total={query.data?.result.metaCounter[0]?.total ?? 0} page={page} onChange={setPage} />
+			<Pager
+				total={totalOf(query.data?.result)}
+				page={page}
+				onChange={(value) => {
+					actions.clear();
+					setPage(value);
+				}}
+			/>
 			<Dialog
 				open={!!editing}
 				onClose={() => {
-					if (!action.busy) setEditing(null);
+					if (!form.busy) setEditing(null);
 				}}
 				fullWidth
 				maxWidth="md"
@@ -201,7 +244,6 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 				>
 					<DialogContent>
 						<Stack spacing={3}>
-							{action.feedback?.props.severity === 'error' ? action.feedback : null}
 							<TextField
 								required
 								label={t('Title')}
@@ -241,55 +283,33 @@ export default function HelpCenterManager({ kind }: { kind: HelpKind }) {
 								<MenuItem value="HOLD">{t('Draft')}</MenuItem>
 								<MenuItem value="ACTIVE">{t('Published')}</MenuItem>
 							</TextField>
+							{form.feedback}
 						</Stack>
 					</DialogContent>
 					<DialogActions>
-						<Button disabled={action.busy} onClick={() => setEditing(null)}>
+						<Button disabled={form.busy} onClick={() => setEditing(null)}>
 							{t('Cancel')}
 						</Button>
 						<Button
 							type="submit"
 							variant="contained"
-							disabled={action.busy || title.trim().length < 3 || content.trim().length < 3}
+							disabled={form.busy || title.trim().length < 3 || content.trim().length < 3}
 						>
 							{t('Save')}
 						</Button>
 					</DialogActions>
 				</form>
 			</Dialog>
-			<Dialog
-				open={!!deleting}
-				onClose={() => {
-					if (!action.busy) setDeleting(null);
-				}}
-				aria-labelledby="help-delete-title"
-			>
+			<Dialog open={!!deleting} onClose={() => setDeleting(null)} aria-labelledby="help-delete-title">
 				<DialogTitle id="help-delete-title">{t('Delete permanently')}</DialogTitle>
 				<DialogContent>
-					{action.feedback?.props.severity === 'error' ? action.feedback : null}
 					<Typography>{t('Permanently delete this entry?')}</Typography>
 					<Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>{deleting?.noticeTitle}</Typography>
 					<Typography>{t('This action cannot be undone.')}</Typography>
 				</DialogContent>
 				<DialogActions>
-					<Button disabled={action.busy} onClick={() => setDeleting(null)}>
-						{t('Cancel')}
-					</Button>
-					<Button
-						color="error"
-						disabled={action.busy}
-						onClick={() =>
-							action.run(async () => {
-								if (!deleting) return;
-								try {
-									await remove({ variables: { entryId: deleting._id } });
-								} finally {
-									refresh();
-								}
-								setDeleting(null);
-							})
-						}
-					>
+					<Button onClick={() => setDeleting(null)}>{t('Cancel')}</Button>
+					<Button color="error" onClick={() => deleting && removeEntry(deleting)}>
 						{t('Delete permanently')}
 					</Button>
 				</DialogActions>

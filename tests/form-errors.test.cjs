@@ -541,7 +541,7 @@ test('a failed load of the security page is shown at the top until it works', ()
 		await click('Retry');
 		assert.equal(messages().length, 0);
 	}));
-test('a list with one message for many rows does not move the page', () =>
+test('a follower list moves the page to its message, like the forms', () =>
 	environment('en', async ({ shared, state, scrolled, render, click }) => {
 		state.member = { ...member, memberType: 'USER' };
 		state.error = failure;
@@ -550,5 +550,5 @@ test('a list with one message for many rows does not move the page', () =>
 		await render(Follows, { memberId: 'one' });
 		await click('Follow');
 		assert.equal(messages().length, 1);
-		assert.equal(scrolled.length, 0);
+		assertScrolled(scrolled, 'follow');
 	}));

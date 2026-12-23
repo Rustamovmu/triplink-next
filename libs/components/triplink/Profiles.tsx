@@ -6,7 +6,18 @@ import { Avatar, Button, Stack, Typography } from '@mui/material';
 import { AGENTS, MEMBER, FOLLOW_TOGGLE, MEMBER_LIKE, FOLLOWERS, FOLLOWINGS } from '../../../apollo/user/triplink';
 import { memberVar } from '../../../apollo/store';
 import { totalOf } from '../../types/triplink';
-import { Frame, imageUrl, Pager, QueryState, usePublicReady, useAction, validId } from './Common';
+import {
+	Frame,
+	imageUrl,
+	Pager,
+	QueryState,
+	reloadIfRefused,
+	useAction,
+	useCardActions,
+	useMessage,
+	usePublicReady,
+	validId,
+} from './Common';
 import { PublicReviews, TourList } from './Tours';
 import { Follows } from './Members';
 import { ArticlesList } from './Community';
@@ -32,7 +43,12 @@ export function AgentDirectory() {
 	});
 	const current = useReactiveVar(memberVar);
 	const [follow] = useMutation(FOLLOW_TOGGLE);
-	const action = useAction();
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((member) => member._id),
+		[page, text].join(),
+		() => query.refetch(),
+	);
 	const total = totalOf(query.data?.result);
 	return (
 		<div className="triplink-agents">
@@ -96,9 +112,9 @@ export function AgentDirectory() {
 						? t('Travel agents')
 						: `${total} ${t('Travel agents')}`}
 				</div>
-				{action.feedback}
+				{actions.above}
 				<QueryState loading={!ready || query.loading} error={query.error} retry={() => query.refetch()}>
-					{!query.data?.result.list.length ? (
+					{!list.length ? (
 						<div className="triplink-agents__empty">
 							<SearchRoundedIcon aria-hidden="true" />
 							<h3>{t('No agents found')}</h3>
@@ -116,7 +132,7 @@ export function AgentDirectory() {
 						</div>
 					) : (
 						<div className="triplink-agents__grid">
-							{query.data?.result.list.map((member) => {
+							{list.map((member) => {
 								const name = member.memberFullname || member.memberNick;
 								const initials = name
 									.trim()
@@ -128,7 +144,7 @@ export function AgentDirectory() {
 								return (
 									<article
 										data-browse-item={`agents:member:${member._id}`}
-										className="triplink-agents__card"
+										className="triplink-agents__card triplink-message-card"
 										key={member._id}
 									>
 										<div className="triplink-agents__identity">
@@ -171,20 +187,29 @@ export function AgentDirectory() {
 												className="triplink-agents__follow"
 												variant={member.isFollowing ? 'outlined' : 'contained'}
 												disableElevation
-												disabled={action.busy}
+												disabled={actions.busy}
 												aria-label={t(member.isFollowing ? 'Unfollow {{name}}' : 'Follow {{name}}', { name })}
 												startIcon={member.isFollowing ? <CheckRoundedIcon /> : <PersonAddAltRoundedIcon />}
 												onClick={() =>
-													void action.run(async () => {
-														await follow({ variables: { memberId: member._id } });
-														await refreshCurrentMember();
-														await query.refetch();
-													}, member.isFollowing ? 'Agent unfollowed' : 'Agent followed')
+													void actions.card(member._id).run(
+														async () => {
+															const { data } = await follow({ variables: { memberId: member._id } });
+															await refreshCurrentMember();
+															await query.refetch();
+															return data?.result.followed;
+														},
+														// The list is sorted by followers, so the card can move.
+														{
+															success: (followed) => (followed ? 'Agent followed' : 'Agent unfollowed'),
+															whole: true,
+														},
+													)
 												}
 											>
 												{t(member.isFollowing ? 'Unfollow' : 'Follow')}
 											</Button>
 										)}
+										{actions.card(member._id).feedback}
 										{!current && ready && (
 											<Link className="triplink-agents__login" href="/account/join">
 												{t('Log in to follow')}
@@ -235,9 +260,24 @@ function PublicMemberProfile() {
 	});
 	const [follow] = useMutation(FOLLOW_TOGGLE);
 	const [like] = useMutation(MEMBER_LIKE);
-	const followAction = useAction();
-	const likeAction = useAction();
+	// Both buttons can be used at the same time, and the newest reason replaces the older one.
+	const message = useMessage({ reveal: true });
+	const followAction = useAction({ message });
+	const likeAction = useAction({ message });
 	const member = query.data?.result;
+	const change = (action: typeof followAction, work: () => Promise<unknown>) =>
+		void action.run(() => reloadIfRefused(work, () => query.refetch()), null);
+	const toggleFollow = (memberId: string) =>
+		change(followAction, async () => {
+			await follow({ variables: { memberId } });
+			await refreshCurrentMember();
+			await client.refetchQueries({ include: [MEMBER, FOLLOWERS, FOLLOWINGS] });
+		});
+	const toggleLike = (memberId: string) =>
+		change(likeAction, async () => {
+			await like({ variables: { memberId } });
+			await query.refetch();
+		});
 	if (router.pathname === '/agent/detail') {
 		const name = member?.memberFullname || member?.memberNick || String(t('Travel agent'));
 		return (
@@ -289,13 +329,7 @@ function PublicMemberProfile() {
 														disableElevation
 														disabled={followAction.busy}
 														startIcon={member.isFollowing ? <CheckRoundedIcon /> : <PersonAddAltRoundedIcon />}
-														onClick={() =>
-															void followAction.run(async () => {
-																await follow({ variables: { memberId: member._id } });
-																await refreshCurrentMember();
-																await client.refetchQueries({ include: [MEMBER, FOLLOWERS, FOLLOWINGS] });
-															}, null)
-														}
+														onClick={() => toggleFollow(member._id)}
 													>
 														{t(member.isFollowing ? 'Unfollow' : 'Follow')}
 													</Button>
@@ -303,12 +337,7 @@ function PublicMemberProfile() {
 														variant="outlined"
 														disabled={likeAction.busy}
 														startIcon={<FavoriteBorderRoundedIcon />}
-														onClick={() =>
-															void likeAction.run(async () => {
-																await like({ variables: { memberId: member._id } });
-																await query.refetch();
-															}, null)
-														}
+														onClick={() => toggleLike(member._id)}
 													>
 														{t('Like / unlike')}
 													</Button>
@@ -317,6 +346,7 @@ function PublicMemberProfile() {
 											{!current && ready && <Link href="/account/join">{t('Log in to follow')}</Link>}
 										</div>
 									</div>
+									{message.feedback}
 									{member.memberDesc?.trim() && <p className="triplink-profile__bio">{member.memberDesc}</p>}
 									<dl className="triplink-profile__stats">
 										<div>
@@ -344,8 +374,6 @@ function PublicMemberProfile() {
 											<dd>{member.memberLikes}</dd>
 										</div>
 									</dl>
-									{followAction.feedback}
-									{likeAction.feedback}
 								</section>
 								<nav className="triplink-profile__nav" aria-label={t('Agent profile sections')}>
 									{member.memberType === 'AGENT' && (
@@ -421,8 +449,6 @@ function PublicMemberProfile() {
 
 	return (
 		<Frame title={member?.memberFullname || member?.memberNick || t('Community member')}>
-			{followAction.feedback}
-			{likeAction.feedback}
 			<QueryState
 				loading={!ready || !router.isReady || query.loading}
 				error={query.error ?? (router.isReady && !validId(id) ? new Error('Invalid member ID') : undefined)}
@@ -445,31 +471,15 @@ function PublicMemberProfile() {
 						</Typography>
 						{current && current.memberType !== 'ADMIN' && member._id !== current._id && (
 							<Stack direction="row" spacing={2}>
-								<Button
-									disabled={followAction.busy}
-									onClick={() =>
-										void followAction.run(async () => {
-											await follow({ variables: { memberId: member._id } });
-											await refreshCurrentMember();
-											await client.refetchQueries({ include: [MEMBER, FOLLOWERS, FOLLOWINGS] });
-										}, null)
-									}
-								>
+								<Button disabled={followAction.busy} onClick={() => toggleFollow(member._id)}>
 									{t(member.isFollowing ? 'Unfollow' : 'Follow')}
 								</Button>
-								<Button
-									disabled={likeAction.busy}
-									onClick={() =>
-										void likeAction.run(async () => {
-											await like({ variables: { memberId: member._id } });
-											await query.refetch();
-										}, null)
-									}
-								>
+								<Button disabled={likeAction.busy} onClick={() => toggleLike(member._id)}>
 									{t('Toggle like')}
 								</Button>
 							</Stack>
 						)}
+						{message.feedback}
 						<section id="profile-articles">
 							<Typography variant="h5" component="h2">
 								{t('Articles')}

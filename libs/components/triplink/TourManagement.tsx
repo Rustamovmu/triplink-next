@@ -453,10 +453,13 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 					tour={editing}
 					// The form closes, so the message is shown on the card.
 					onSaved={() =>
-						actions.card(editing._id).run(async () => {
-							setEditing(null);
-							await query.refetch();
-						})
+						actions.card(editing._id).run(
+							async () => {
+								setEditing(null);
+								await query.refetch();
+							},
+							{ whole: true },
+						)
 					}
 				/>
 			</Stack>
@@ -492,7 +495,7 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 			{actions.above}
 			<QueryState loading={query.loading} error={query.error} empty={!list.length} retry={() => query.refetch()}>
 				{list.map((tour) => (
-					<Card variant="outlined" key={tour._id} className="triplink-owned-tours__card">
+					<Card variant="outlined" key={tour._id} className="triplink-owned-tours__card triplink-message-card">
 						<CardContent>
 							<div className="triplink-owned-tours__row">
 								{!admin && (

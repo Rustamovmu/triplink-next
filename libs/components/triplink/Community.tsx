@@ -342,10 +342,13 @@ export function ArticlesList({
 					article={editing}
 					// The form closes, so the message is shown on the card.
 					onSaved={() =>
-						actions.card(editing._id).run(async () => {
-							setEditing(null);
-							await query.refetch();
-						})
+						actions.card(editing._id).run(
+							async () => {
+								setEditing(null);
+								await query.refetch();
+							},
+							{ whole: true },
+						)
 					}
 				/>
 			</Stack>
@@ -406,7 +409,7 @@ export function ArticlesList({
 					<Card
 						key={article._id}
 						variant="outlined"
-						className={mine && !admin ? 'triplink-owned-articles__card' : undefined}
+						className={mine && !admin ? 'triplink-owned-articles__card triplink-message-card' : 'triplink-message-card'}
 					>
 						<CardContent>
 							<Stack spacing={2} className={mine && !admin ? 'triplink-owned-articles__row' : undefined}>
@@ -506,7 +509,6 @@ export function ArticlesList({
 													.card(article._id)
 													.ask(t('Permanently remove this deleted article and its relationships?'), async () => {
 														await remove({ variables: { articleId: article._id } });
-														if (commentsFor === article._id) setCommentsFor('');
 														await query.refetch();
 													})
 											}
@@ -514,16 +516,27 @@ export function ArticlesList({
 											{t('Permanently remove')}
 										</Button>
 									)}
-									{admin && <Button onClick={() => setCommentsFor(article._id)}>{t('Moderate comments')}</Button>}
+									{admin && (
+										<Button
+											aria-expanded={commentsFor === article._id}
+											onClick={() => setCommentsFor(commentsFor === article._id ? '' : article._id)}
+										>
+											{t(commentsFor === article._id ? 'Close comments' : 'Moderate comments')}
+										</Button>
+									)}
 								</Stack>
 							</Stack>
-							<Box sx={{ '& > *': { mt: 2 } }}>{actions.card(article._id).feedback}</Box>
+							<Box sx={{ '& > *': { mt: 2 } }}>
+								{actions.card(article._id).feedback}
+								{admin && commentsFor === article._id && (
+									<ArticleComments articleId={article._id} admin onChanged={() => query.refetch()} />
+								)}
+							</Box>
 						</CardContent>
 					</Card>
 				))}
 			</QueryState>
 			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />
-			{admin && validId(commentsFor) && <ArticleComments key={commentsFor} articleId={commentsFor} admin />}
 		</Stack>
 	);
 }

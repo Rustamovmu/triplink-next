@@ -688,7 +688,7 @@ test('the real agent directory restores search and pagination before constructin
 		'../../types/triplink': { totalOf: () => 30 },
 		'./Common': {
 			usePublicReady: () => true,
-			useAction: () => ({}),
+			useCardActions: () => ({}),
 			QueryState: box,
 			Pager: ({ onChange }) => React.createElement('button', { id: 'page2', onClick: () => onChange(2) }, 'Page 2'),
 		},
