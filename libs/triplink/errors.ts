@@ -56,6 +56,7 @@ export function errorMessage(error: unknown): string {
 					return 'This tour is published, so it can no longer be edited.';
 				return 'You do not have permission for this action.';
 			case 'NOT_FOUND':
+				if (graphql.message === 'This departure was moved or removed. Check the current dates.') return graphql.message;
 				return 'This record is unavailable.';
 			case 'CONFLICT':
 				if (graphql.message === 'Nickname, email, or phone is already in use!') return graphql.message;

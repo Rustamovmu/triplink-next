@@ -300,6 +300,7 @@ test('a message below the article editor is translated and scrolled into view ev
 // What the API answers, and the text a member sees instead. The field checks are written by class-validator.
 const seats = 'This departure does not have enough seats left or can no longer be booked.';
 const departureGone = 'The booked departure was moved or removed, so this booking can only be rejected.';
+const departureMoved = 'This departure was moved or removed. Check the current dates.';
 const usernameText = 'Choose a username with 3–30 letters, numbers, underscores, periods or hyphens.';
 const destinationsText = 'Use up to 20 destinations with up to 100 characters each.';
 const itineraryText =
@@ -333,6 +334,8 @@ const apiTexts = [
 		['BAD_REQUEST', `each value in tour${list} must be shorter than or equal to 100 characters`, listText],
 	]),
 	['BAD_REQUEST', departureGone, departureGone],
+	['NOT_FOUND', departureMoved, departureMoved],
+	['NOT_FOUND', 'No data found!', 'This record is unavailable.'],
 	['BAD_REQUEST', 'Bad Request', invalidText],
 	['BAD_REQUEST', 'tourPrice must not be less than 0', invalidText],
 	['BAD_REQUEST', 'each value in someNewField must be a string', invalidText],

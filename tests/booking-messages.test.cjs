@@ -12,6 +12,10 @@ const departureGone = {
 	message: 'The booked departure was moved or removed, so this booking can only be rejected.',
 	extensions: { code: 'BAD_REQUEST' },
 };
+const departureMoved = {
+	message: 'This departure was moved or removed. Check the current dates.',
+	extensions: { code: 'NOT_FOUND' },
+};
 const changed = {
 	message: 'This action is not available for the booking in its current state!',
 	extensions: { code: 'CONFLICT' },
@@ -309,6 +313,28 @@ test('a refused booking keeps its message above the button and shows the current
 		assert.equal(button.disabled, true);
 		await page.choose('Departure', 'second');
 		assert.equal(page.button('Request booking').disabled, false);
+	}));
+test('a booking of a departure that was moved says so, and the new date can be booked', () =>
+	bookingForm(async ({ state, page, send, reloads }) => {
+		state.answer = () => {
+			state.tour = tour(3, 4, { tourAvailableDates: [departure('moved', 3), departure('second', 4)] });
+			return departureMoved;
+		};
+		send();
+		const message = await page.message(departureMoved.message);
+		assert.ok(isBelow(page.button('Request booking'), message), 'above the button');
+		await page.settle();
+		assert.deepEqual(page.texts(), [departureMoved.message]);
+		assert.equal(reloads(), 1);
+		assert.deepEqual(departures(), ['', 'moved', 'second']);
+		assert.equal(document.querySelector('[aria-label="Departure"]').dataset.value, '');
+		assert.equal(page.button('Request booking').disabled, true);
+
+		await page.choose('Departure', 'moved');
+		state.answer = () => {};
+		send();
+		await page.message('TL-NEW: PENDING / UNPAID. Seats are reserved after confirmation. My bookings');
+		assert.equal(state.requests.at(-1).variables.input.tourDateId, 'moved');
 	}));
 test('the message stays when the refused booking shows that the tour is sold out', () =>
 	bookingForm(async ({ state, page, send }) => {

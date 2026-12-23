@@ -1018,6 +1018,7 @@
 	"The title needs 3–50 characters. Spaces at the start and end do not count.": "제목은 3~50자여야 합니다. 앞뒤 공백은 포함되지 않습니다.",
 	"This departure does not have enough seats left or can no longer be booked.": "이 출발 일정은 남은 좌석이 부족하거나 더 이상 예약할 수 없습니다.",
 	"The booked departure was moved or removed, so this booking can only be rejected.": "예약한 출발 일정이 변경되었거나 삭제되어 이 예약은 거절만 할 수 있습니다.",
+	"This departure was moved or removed. Check the current dates.": "이 출발 일정은 변경되었거나 삭제되었습니다. 현재 일정을 확인해 주세요.",
 	"This action is not available right now. Refresh the page and try again.": "지금은 이 작업을 할 수 없습니다. 페이지를 새로고침한 후 다시 시도해 주세요.",
 	"Enter a full email address, such as name@example.com.": "name@example.com처럼 전체 이메일 주소를 입력해 주세요.",
 	"The full name needs 2–100 characters. Spaces at the start and end do not count.": "이름은 2~100자여야 합니다. 앞뒤 공백은 포함되지 않습니다.",

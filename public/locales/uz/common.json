@@ -1025,6 +1025,7 @@
 	"The title needs 3–50 characters. Spaces at the start and end do not count.": "Sarlavha 3–50 belgidan iborat bo‘lishi kerak. Boshidagi va oxiridagi bo‘sh joylar hisobga olinmaydi.",
 	"This departure does not have enough seats left or can no longer be booked.": "Bu jo‘nash sanasida yetarli joy qolmagan yoki uni endi band qilib bo‘lmaydi.",
 	"The booked departure was moved or removed, so this booking can only be rejected.": "Band qilingan jo‘nash sanasi o‘zgartirilgan yoki olib tashlangan, shuning uchun bu band qilishni faqat rad etish mumkin.",
+	"This departure was moved or removed. Check the current dates.": "Bu jo‘nash sanasi o‘zgartirilgan yoki olib tashlangan. Hozirgi sanalarni ko‘rib chiqing.",
 	"This action is not available right now. Refresh the page and try again.": "Bu amalni hozir bajarib bo‘lmaydi. Sahifani yangilab, qayta urinib ko‘ring.",
 	"Enter a full email address, such as name@example.com.": "To‘liq email manzilini kiriting, masalan name@example.com.",
 	"The full name needs 2–100 characters. Spaces at the start and end do not count.": "To‘liq ism 2–100 belgidan iborat bo‘lishi kerak. Boshidagi va oxiridagi bo‘sh joylar hisobga olinmaydi.",

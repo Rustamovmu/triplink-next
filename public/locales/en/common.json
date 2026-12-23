@@ -1025,6 +1025,7 @@
 	"The title needs 3–50 characters. Spaces at the start and end do not count.": "The title needs 3–50 characters. Spaces at the start and end do not count.",
 	"This departure does not have enough seats left or can no longer be booked.": "This departure does not have enough seats left or can no longer be booked.",
 	"The booked departure was moved or removed, so this booking can only be rejected.": "The booked departure was moved or removed, so this booking can only be rejected.",
+	"This departure was moved or removed. Check the current dates.": "This departure was moved or removed. Check the current dates.",
 	"This action is not available right now. Refresh the page and try again.": "This action is not available right now. Refresh the page and try again.",
 	"Enter a full email address, such as name@example.com.": "Enter a full email address, such as name@example.com.",
 	"The full name needs 2–100 characters. Spaces at the start and end do not count.": "The full name needs 2–100 characters. Spaces at the start and end do not count.",
