@@ -1,5 +1,5 @@
 import { useTranslation } from 'next-i18next';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApolloClient, useMutation, useQuery, useReactiveVar } from '@apollo/client';
 import { Alert, Button, Card, CardContent, MenuItem, Stack, TextField, Typography } from '@mui/material';
@@ -19,7 +19,7 @@ import { ADMIN_BOOKINGS, ADMIN_REFUND, ADMIN_EXPIRE } from '../../../apollo/admi
 import { memberVar } from '../../../apollo/store';
 import { Booking, BookingStatus, PaymentStatus, Tour, totalOf } from '../../types/triplink';
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
-import { displayDate, Pager, QueryState, useAction } from './Common';
+import { CardActions, displayDate, Pager, QueryState, reloadIfRefused, useAction, useCardActions } from './Common';
 import { formatCurrency } from '../../triplink/locale';
 export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => Promise<unknown> }) {
 	const { t, i18n } = useTranslation('common');
@@ -29,8 +29,12 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 	const [people, setPeople] = useState(1);
 	const [created, setCreated] = useState<Booking | null>(null);
 	const [create] = useMutation(CREATE_BOOKING);
-	const action = useAction();
+	const action = useAction({ reveal: true });
+	const confirmation = useRef<HTMLDivElement>(null);
 	const maximum = bookingCapacity(tour, dateId);
+	useEffect(() => {
+		if (created) confirmation.current?.scrollIntoView({ block: 'nearest' });
+	}, [created]);
 	if (!member)
 		return (
 			<Alert severity="info">
@@ -41,38 +45,40 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 		);
 	if (member.memberType !== 'USER') return null;
 	if (tour.tourStatus !== 'ACTIVE')
-		return <Alert severity="info">{t('This tour is not available for booking.')}</Alert>;
+		return (
+			<Stack spacing={2}>
+				{action.feedback}
+				<Alert severity="info">{t('This tour is not available for booking.')}</Alert>
+			</Stack>
+		);
 	return (
 		<Stack
 			component="form"
 			spacing={2}
 			onSubmit={(e: React.FormEvent<HTMLFormElement>) => {
 				e.preventDefault();
-				void action.run(async () => {
-					if (!Number.isInteger(people) || people < 1 || people > maximum)
-						throw new Error('Choose an available departure and valid group size.');
-					const response = await create({
-						variables: { input: { tourId: tour._id, tourDateId: dateId, numberOfPeople: people } },
-					});
-					setCreated(response.data?.result ?? null);
-					await onChanged();
-				});
+				setCreated(null);
+				void action.run(
+					() =>
+						reloadIfRefused(async () => {
+							if (!Number.isInteger(people) || people < 1 || people > maximum)
+								throw new Error('Choose an available departure and valid group size.');
+							const response = await create({
+								variables: { input: { tourId: tour._id, tourDateId: dateId, numberOfPeople: people } },
+							});
+							setCreated(response.data?.result ?? null);
+							await onChanged();
+						}, onChanged),
+					null,
+				);
 			}}
 		>
 			<Typography variant="h5">{t('Book this tour')}</Typography>
-			{action.feedback}
-			{created && (
-				<Alert severity="success">
-					{created.bookingCode}: {t(created.bookingStatus)} / {t(created.paymentStatus)}
-					{t('. Seats are reserved after confirmation.')}{' '}
-					<Link href="/mypage?category=myBookings">{t('My bookings')}</Link>
-				</Alert>
-			)}
 			<TextField
 				select
 				required
 				label={t('Departure')}
-				value={dateId}
+				value={maximum ? dateId : ''}
 				onChange={(e) => {
 					setDateId(e.target.value);
 					setPeople(1);
@@ -100,18 +106,33 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 				{formatCurrency((tour.tourDiscountPrice ?? tour.tourPrice) * people, i18n.language, 'USD')}
 				{t('. The backend confirms the final price.')}
 			</Typography>
+			{action.feedback}
+			{created && (
+				<Alert ref={confirmation} className="triplink-form-message" severity="success">
+					{created.bookingCode}: {t(created.bookingStatus)} / {t(created.paymentStatus)}
+					{t('. Seats are reserved after confirmation.')}{' '}
+					<Link href="/mypage?category=myBookings">{t('My bookings')}</Link>
+				</Alert>
+			)}
 			<Button type="submit" variant="contained" disabled={action.busy || !maximum}>
 				{t('Request booking')}
 			</Button>
 		</Stack>
 	);
 }
-function BookingRow({ booking, refetch }: { booking: Booking; refetch: () => Promise<unknown> }) {
+function BookingRow({
+	booking,
+	action,
+	refetch,
+}: {
+	booking: Booking;
+	action: CardActions;
+	refetch: () => Promise<unknown>;
+}) {
 	const { t, i18n } = useTranslation('common');
 
 	const member = useReactiveVar(memberVar)!;
 	const agentView = member.memberType === 'AGENT';
-	const action = useAction();
 	const client = useApolloClient();
 	const [reason, setReason] = useState('');
 	const [rating, setRating] = useState(5);
@@ -180,7 +201,6 @@ function BookingRow({ booking, refetch }: { booking: Booking; refetch: () => Pro
 		<Card variant="outlined" className={agentView ? 'triplink-booking-card' : undefined}>
 			<CardContent>
 				<Stack spacing={2}>
-					{action.feedback}
 					{agentView ? (
 						<>
 							<div className="triplink-booking-card__heading">
@@ -289,13 +309,13 @@ function BookingRow({ booking, refetch }: { booking: Booking; refetch: () => Pro
 						{acts.pay && (
 							<Button
 								disabled={action.busy}
-								onClick={() =>
+								onClick={() => {
+									if (!window.confirm(t('Simulate payment for this booking?'))) return;
 									void action.run(async () => {
-										if (!window.confirm(t('Simulate payment for this booking?'))) return;
 										await pay({ variables: { bookingId: booking._id } });
 										await finish();
-									})
-								}
+									});
+								}}
 							>
 								{t('Simulate payment')}
 							</Button>
@@ -374,13 +394,13 @@ function BookingRow({ booking, refetch }: { booking: Booking; refetch: () => Pro
 						{acts.refund && (
 							<Button
 								disabled={action.busy || !reasonValid}
-								onClick={() =>
+								onClick={() => {
+									if (!window.confirm(t('Simulate refund for this booking?'))) return;
 									void action.run(async () => {
-										if (!window.confirm(t('Simulate refund for this booking?'))) return;
 										await refund({ variables: { input: { bookingId: booking._id, refundReason: reason.trim() } } });
 										await finish();
-									})
-								}
+									});
+								}}
 							>
 								{t('Simulate refund')}
 							</Button>
@@ -431,6 +451,7 @@ function BookingRow({ booking, refetch }: { booking: Booking; refetch: () => Pro
 							</Button>
 						</Stack>
 					)}
+					{action.feedback}
 				</Stack>
 			</CardContent>
 		</Card>
@@ -455,6 +476,12 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 		fetchPolicy: 'network-only',
 		notifyOnNetworkStatusChange: true,
 	});
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((booking) => booking._id),
+		[page, status, payment].join(),
+		() => query.refetch(),
+	);
 	return (
 		<Stack spacing={2} className={!admin && member?.memberType === 'AGENT' ? 'triplink-bookings' : undefined}>
 			<Alert severity="info">
@@ -498,14 +525,21 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 					))}
 				</TextField>
 			</Stack>
+			{actions.above}
+			{/* While a list reloads after an action, its cards and their messages stay in place. */}
 			<QueryState
-				loading={query.loading}
+				loading={query.loading && !query.data}
 				error={query.error}
-				empty={!query.data?.result.list.length}
+				empty={!list.length}
 				retry={() => query.refetch()}
 			>
-				{query.data?.result.list.map((booking) => (
-					<BookingRow key={booking._id} booking={booking} refetch={() => query.refetch()} />
+				{list.map((booking) => (
+					<BookingRow
+						key={booking._id}
+						booking={booking}
+						action={actions.card(booking._id)}
+						refetch={() => query.refetch()}
+					/>
 				))}
 			</QueryState>
 			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />

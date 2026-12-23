@@ -108,7 +108,7 @@ test('owned-tour resubmission explains its effect and renders a booking restrict
 		await click(button('Resubmit for approval'));
 		assert.match(confirmations[0], /hidden from public listings/);
 		assert.equal(document.querySelector('[role="alert"]').textContent, restriction);
-		assert.equal(refetches, 0);
+		assert.equal(refetches, 1);
 		assert.deepEqual(mutations[0], {
 			operation: 'owner-update', variables: { input: { tourId: 'tour-id', tourStatus: 'PENDING' } },
 		});
@@ -119,7 +119,7 @@ test('owned-tour resubmission explains its effect and renders a booking restrict
 		// A historical booking count is not a confirmed-booking count; the API still decides eligibility.
 		fail = false;
 		await click(button('Resubmit for approval'));
-		assert.equal(refetches, 1);
+		assert.equal(refetches, 2);
 		assert.equal(document.querySelector('[role="alert"]').textContent, 'Saved');
 
 		status = 'DRAFT';

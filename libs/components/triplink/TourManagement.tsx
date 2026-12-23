@@ -6,7 +6,7 @@ import { Alert, Box, Button, Card, CardContent, MenuItem, Stack, TextField, Typo
 import { AGENT_TOURS, CREATE_TOUR, UPDATE_TOUR } from '../../../apollo/user/triplink';
 import { ADMIN_TOURS, ADMIN_TOUR_UPDATE } from '../../../apollo/admin/triplink';
 import { Tour, TourInput, TourStatus, tourCategories, tourDifficulties, totalOf } from '../../types/triplink';
-import { imageUrl, Pager, QueryState, useAction } from './Common';
+import { imageUrl, Pager, QueryState, useAction, useCardActions } from './Common';
 import { uploadImages } from '../../uploads';
 export const ownerTransitions: Partial<Record<TourStatus, TourStatus[]>> = {
 	DRAFT: ['PENDING', 'CANCELLED'],
@@ -432,13 +432,18 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState<TourStatus | ''>('');
 	const [editing, setEditing] = useState<Tour | null>(null);
-	const action = useAction();
 	const [ownerUpdate] = useMutation(UPDATE_TOUR);
 	const [adminUpdate] = useMutation(ADMIN_TOUR_UPDATE);
 	const query = useQuery(admin ? ADMIN_TOURS : AGENT_TOURS, {
 		variables: { input: { page, limit: 12, search: status ? { tourStatus: status } : {} } },
 		fetchPolicy: 'network-only',
 	});
+	const list = query.data?.result.list ?? [];
+	const actions = useCardActions(
+		list.map((tour) => tour._id),
+		[page, status, editing?._id].join(),
+		() => query.refetch(),
+	);
 	const save = async () => {
 		setEditing(null);
 		await query.refetch();
@@ -452,7 +457,6 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 		);
 	return (
 		<Stack spacing={2} className={admin ? undefined : 'triplink-owned-tours'}>
-			{action.feedback}
 			<div className="triplink-owned-tours__toolbar">
 				{!admin && query.data && !query.loading && !query.error && (
 					<Typography className="triplink-owned-tours__count">
@@ -479,13 +483,9 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 					))}
 				</TextField>
 			</div>
-			<QueryState
-				loading={query.loading}
-				error={query.error}
-				empty={!query.data?.result.list.length}
-				retry={() => query.refetch()}
-			>
-				{query.data?.result.list.map((tour) => (
+			{actions.above}
+			<QueryState loading={query.loading} error={query.error} empty={!list.length} retry={() => query.refetch()}>
+				{list.map((tour) => (
 					<Card variant="outlined" key={tour._id} className="triplink-owned-tours__card">
 						<CardContent>
 							<div className="triplink-owned-tours__row">
@@ -546,7 +546,7 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 								</div>
 								<Stack direction="row" flexWrap="wrap" gap={1} className="triplink-owned-tours__actions">
 									{!admin && ['DRAFT', 'PENDING'].includes(tour.tourStatus) && (
-										<Button variant="outlined" disabled={action.busy} onClick={() => setEditing(tour)}>
+										<Button variant="outlined" disabled={actions.busy} onClick={() => setEditing(tour)}>
 											{t('Edit draft')}
 										</Button>
 									)}
@@ -556,26 +556,26 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 											variant={admin ? 'text' : next === 'CANCELLED' ? 'outlined' : 'contained'}
 											className={!admin && next === 'CANCELLED' ? 'triplink-owned-tours__cancel' : undefined}
 											disabled={
-												action.busy ||
+												actions.busy ||
 												(next === 'PENDING' &&
 													(!tour.tourImages.length || !tour.tourAvailableDates.length || !tour.tourItinerary.length)) ||
 												(next === 'SOLD_OUT' && tour.tourAvailableSeats !== 0)
 											}
-											onClick={() =>
-												void action.run(async () => {
-													const resubmitting = !admin && tour.tourStatus === 'ACTIVE' && next === 'PENDING';
-													const confirmation = resubmitting
-														? t(
-																'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
-														  )
-														: t('Change this tour to {{status}}?', { status: t(next) });
-													if (!window.confirm(confirmation)) return;
+											onClick={() => {
+												const resubmitting = !admin && tour.tourStatus === 'ACTIVE' && next === 'PENDING';
+												const confirmation = resubmitting
+													? t(
+															'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
+													  )
+													: t('Change this tour to {{status}}?', { status: t(next) });
+												if (!window.confirm(confirmation)) return;
+												void actions.card(tour._id).run(async () => {
 													const input = { tourId: tour._id, tourStatus: next };
 													if (admin) await adminUpdate({ variables: { input } });
 													else await ownerUpdate({ variables: { input } });
 													await query.refetch();
-												})
-											}
+												});
+											}}
 										>
 											{t(
 												admin
@@ -594,9 +594,9 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 									))}
 									{admin && tour.tourStatus === 'ACTIVE' && (
 										<Button
-											disabled={action.busy}
+											disabled={actions.busy}
 											onClick={() =>
-												void action.run(async () => {
+												void actions.card(tour._id).run(async () => {
 													await adminUpdate({
 														variables: { input: { tourId: tour._id, tourFeatured: !tour.tourFeatured } },
 													});
@@ -609,6 +609,7 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 									)}
 								</Stack>
 							</div>
+							<Box sx={{ '& > *': { mt: 2 } }}>{actions.card(tour._id).feedback}</Box>
 							{!admin && tour.tourStatus === 'ACTIVE' && (
 								<Typography component="p" variant="body2" className="triplink-owned-tours__note">
 									<span>

@@ -102,6 +102,7 @@ export function useAction({ reveal = false } = {}) {
 	return {
 		busy,
 		run,
+		clear: () => setNotice(null),
 		feedback: notice && (
 			<Alert
 				ref={message}
@@ -114,6 +115,35 @@ export function useAction({ reveal = false } = {}) {
 		),
 	};
 }
+// When the API refuses an action, the page is probably out of date. Without an answer, a reload would fail as well.
+export async function reloadIfRefused(work: () => Promise<unknown>, reload: () => Promise<unknown>) {
+	try {
+		return await work();
+	} catch (error: unknown) {
+		if ((error as { graphQLErrors?: unknown[] }).graphQLErrors?.length) await reload().catch(() => undefined);
+		throw error;
+	}
+}
+// Actions for a list of cards. The message is shown on the card that was used, or above the list when that card is gone.
+// It goes away when the view (page, filter) changes.
+export function useCardActions(ids: string[], view: string, reload: () => Promise<unknown>) {
+	const [used, setUsed] = useState('');
+	const { busy, run, clear, feedback } = useAction({ reveal: true });
+	useEffect(() => clear(), [view]); // eslint-disable-line react-hooks/exhaustive-deps
+	return {
+		busy,
+		above: !ids.includes(used) && feedback,
+		card: (id: string) => ({
+			busy,
+			run: (work: () => Promise<unknown>) => {
+				setUsed(id);
+				return run(() => reloadIfRefused(work, reload));
+			},
+			feedback: id === used && feedback,
+		}),
+	};
+}
+export type CardActions = ReturnType<ReturnType<typeof useCardActions>['card']>;
 export const usePublicReady = () => ['authenticated', 'anonymous'].includes(useReactiveVar(sessionVar));
 export const imageUrl = (path?: string | null) =>
 	!path
