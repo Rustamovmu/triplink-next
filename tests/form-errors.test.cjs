@@ -261,7 +261,8 @@ test('a failed upload has the same texts as other requests, and a good upload st
 		for (const [reply, text] of [
 			[refused(...wrongImage), imageText],
 			[refused('UNAUTHENTICATED', 'This session is no longer active.'), 'Please login again.'],
-			[refused('FORBIDDEN', 'This account is not available!'), 'You do not have permission for this action.'],
+			[refused('FORBIDDEN', 'This account is not available!'), 'This account is not available.'],
+			[refused('FORBIDDEN', 'Allowed only for members with specific roles!'), 'You do not have permission for this action.'],
 			[refused('INTERNAL_SERVER_ERROR', 'Upload failed!'), 'Something went wrong!'],
 			[async () => Promise.reject(new TypeError('Failed to fetch')), offline],
 			[async () => ({ ok: false, json: async () => JSON.parse('<html>') }), offline],
@@ -295,6 +296,114 @@ test('a message below the article editor is translated and scrolled into view ev
 		await act(async () => state.editorError('Server detail in English'));
 		shown('Something went wrong!');
 	}));
+// What the API answers, and the text a member sees instead. The field checks are written by class-validator.
+const seats = 'This departure does not have enough seats left or can no longer be booked.';
+const usernameText = 'Choose a username with 3–30 letters, numbers, underscores, periods or hyphens.';
+const destinationsText = 'Use up to 20 destinations with up to 100 characters each.';
+const itineraryText =
+	'Each itinerary day needs a title with 2–120 characters and a description with 5–2,000 characters.';
+const listText =
+	'A list is too long. Use up to 20 lines for languages, transportation and meals, up to 50 for services, and up to 100 characters per line.';
+const invalidText = 'Some details are missing or not valid. Check them and try again.';
+const providerTaken =
+	'This username or provider account is already in use. Try another username or sign in again.';
+const apiTexts = [
+	['BAD_REQUEST', seats, seats],
+	['BAD_REQUEST', 'Not Allowed Request!', 'This action is not available right now. Refresh the page and try again.'],
+	['BAD_REQUEST', 'memberEmail must be an email', 'Enter a full email address, such as name@example.com.'],
+	[
+		'BAD_REQUEST',
+		'memberFullname must be longer than or equal to 2 characters',
+		'The full name needs 2–100 characters. Spaces at the start and end do not count.',
+	],
+	['BAD_REQUEST', 'memberNick must be longer than or equal to 1 characters', usernameText],
+	['BAD_REQUEST', 'memberNick should not be empty', usernameText],
+	['BAD_REQUEST', 'memberFavoriteDestinations must contain no more than 20 elements', destinationsText],
+	[
+		'BAD_REQUEST',
+		'each value in memberFavoriteDestinations must be shorter than or equal to 100 characters',
+		destinationsText,
+	],
+	['BAD_REQUEST', 'tourItinerary.0.title must be longer than or equal to 2 characters', itineraryText],
+	['BAD_REQUEST', 'tourItinerary.12.description must be longer than or equal to 5 characters', itineraryText],
+	...['Languages', 'Transportation', 'Meals', 'IncludedServices', 'ExcludedServices'].flatMap((list) => [
+		['BAD_REQUEST', `tour${list} must contain no more than 20 elements`, listText],
+		['BAD_REQUEST', `each value in tour${list} must be shorter than or equal to 100 characters`, listText],
+	]),
+	['BAD_REQUEST', 'Bad Request', invalidText],
+	['BAD_REQUEST', 'tourPrice must not be less than 0', invalidText],
+	['BAD_REQUEST', 'each value in someNewField must be a string', invalidText],
+	['BAD_REQUEST', 'property someNewField should not exist', invalidText],
+	['FORBIDDEN', 'This account is not available!', 'This account is not available.'],
+	...[
+		'Cannot complete a tour before all departures have ended.',
+		'Cannot complete a tour with unsettled bookings.',
+	].map((message) => ['CONFLICT', message, message]),
+];
+test('every known API text has a clear text in all languages', () => {
+	const { errorMessage } = load('libs/triplink/errors.ts');
+	for (const [code, message, text] of apiTexts) {
+		assert.equal(errorMessage(apiError(code, message)), text, message);
+		for (const locale of locales) newText(locale, text);
+	}
+	// The account pages get the same texts without a GraphQL error around them.
+	assert.equal(errorMessage(new Error('email must be an email')), apiTexts[2][2]);
+	assert.equal(errorMessage(new Error('This account is not available!')), 'This account is not available.');
+	for (const locale of locales) newText(locale, providerTaken);
+});
+test('texts written by the forms themselves are not replaced', () => {
+	const { errorMessage } = load('libs/triplink/errors.ts');
+	for (const text of [
+		'Search must be 150 characters or fewer.',
+		'Both passwords must have at least eight characters.',
+		'Itinerary days must be unique and within tour duration, with a title and description.',
+		'Title needs 5 characters and description needs 20 characters.',
+	])
+		assert.equal(errorMessage(new Error(text)), text);
+});
+for (const locale of locales)
+	test(`the account forms explain an incomplete email and a taken provider username (${locale})`, () =>
+		environment(locale, async ({ shared, state, render, submit, send }) => {
+			const shown = () => messages().map((message) => message.textContent);
+			const { default: Join } = load('libs/components/triplink/Join.tsx', shared);
+			await render(Join);
+			await act(async () => [...document.querySelectorAll('.triplink-join__switch button')][1]?.click());
+			state.error = apiError('BAD_REQUEST', 'memberEmail must be an email');
+			await act(async () => {
+				for (const [name, value] of [
+					['nick', 'traveler'],
+					['password', passwords.newPassword],
+					['confirmPassword', passwords.newPassword],
+				])
+					document.querySelector(`[name="${name}"]`).value = value;
+			});
+			await send(document.querySelector('form'));
+			assert.deepEqual(shown(), [newText(locale, apiTexts[2][2])]);
+
+			state.member = member;
+			state.security = { ...state.security, emailDeliveryAvailable: true };
+			const { SecuritySettings } = load('libs/components/triplink/SecuritySettings.tsx', shared);
+			await render(SecuritySettings);
+			state.error = new Error('email must be an email');
+			await send(document.querySelector('[name="email"]').closest('form'));
+			assert.deepEqual(shown(), [newText(locale, apiTexts[2][2])]);
+			state.error = new ApolloError({ networkError: new TypeError('Failed to fetch') });
+			await send(document.querySelector('[name="email"]').closest('form'));
+			assert.deepEqual(shown(), [dictionaries[locale]['Unable to reach the server. Please retry.']]);
+
+			shared['../../auth/security'] = {
+				...shared['../../auth/security'],
+				publicAuthRequest: async (_path, body) => {
+					if (body) throw new Error(providerTaken);
+					return { suggestedName: 'Traveler' };
+				},
+			};
+			const { SocialOnboarding } = load('libs/components/triplink/SocialAccount.tsx', shared);
+			await render(SocialOnboarding);
+			document.querySelector('[name="username"]').value = 'traveler';
+			await send(document.querySelector('form'));
+			assert.deepEqual(shown(), [newText(locale, providerTaken)]);
+		}));
 test('an ended session and other conflicts keep their own guidance', () => {
 	const { errorMessage } = load('libs/triplink/errors.ts');
 	const ended = apiError('UNAUTHENTICATED', 'You are not authenticated, please login first!');

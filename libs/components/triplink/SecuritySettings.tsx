@@ -6,6 +6,7 @@ import { memberVar } from '../../../apollo/store';
 import { PROFILE_UPDATE } from '../../../apollo/user/triplink';
 import { acceptAuth } from '../../auth';
 import { AuthRequestError, sessionRequest } from '../../auth/runtime';
+import { errorMessage } from '../../triplink/errors';
 import { availableProviders, AuthProvider, SecurityStatus, startProvider, validNewPassword } from '../../auth/security';
 import { ActiveSessions } from './ActiveSessions';
 import { ProviderIcon } from './ProviderButtons';
@@ -90,7 +91,7 @@ export function SecuritySettings() {
 		} catch (failure) {
 			if (current === epoch.current) {
 				if (failure instanceof AuthRequestError && failure.code === 'REAUTHENTICATION_REQUIRED') setReauth(true);
-				setError(failure instanceof Error ? failure.message : 'Unable to update account security. Please retry.');
+				setError(errorMessage(failure));
 			}
 		} finally {
 			lock.current = false;

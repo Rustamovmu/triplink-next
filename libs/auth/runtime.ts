@@ -36,6 +36,22 @@ export class AuthRequestError extends Error {
 		this.name = 'AuthRequestError';
 	}
 }
+const unreachable = () => new AuthRequestError('NETWORK', 'Unable to reach the server. Please retry.');
+async function reach(url: string, options: RequestInit) {
+	try {
+		return await fetch(url, options);
+	} catch {
+		throw unreachable();
+	}
+}
+async function readJson(response: Response) {
+	try {
+		return await response.json();
+	} catch {
+		// A proxy or a stopped server can answer with a page instead of JSON.
+		throw unreachable();
+	}
+}
 const storage = {
 	get: (key: string) => {
 		try {
@@ -164,7 +180,7 @@ function fallbackFetch(url: string, options: RequestInit, kind: string, version:
 			}
 			workerRequests.delete(data.id);
 			try {
-				if (data.error) throw new AuthRequestError('NETWORK', data.error);
+				if (data.error) throw unreachable();
 				const response = new Response(data.body, { status: data.status, headers: data.headers });
 				await commitCredentialResponse(response, data.kind, data.expectedVersion ?? authVersion());
 				pending.resolve(response);
@@ -177,9 +193,7 @@ function fallbackFetch(url: string, options: RequestInit, kind: string, version:
 		};
 
 		worker.onerror = () => {
-			workerRequests.forEach((p) =>
-				p.reject(new AuthRequestError('NETWORK', 'Authentication coordinator unavailable. Please retry.')),
-			);
+			workerRequests.forEach((p) => p.reject(unreachable()));
 			workerRequests.clear();
 			worker = null;
 		};
@@ -188,7 +202,7 @@ function fallbackFetch(url: string, options: RequestInit, kind: string, version:
 		const id = uuid();
 		const timer = setTimeout(() => {
 			workerRequests.delete(id);
-			reject(new AuthRequestError('NETWORK', 'Authentication request timed out. Please retry.'));
+			reject(unreachable());
 		}, 20000);
 		workerRequests.set(id, {
 			resolve: (response) => {
@@ -233,7 +247,7 @@ export async function credentialFetch(
 		if (kind !== 'login' && version !== authVersion())
 			throw new AuthRequestError('STALE', 'Authentication changed while refreshing.');
 		const expectedVersion = authVersion();
-		const response = await fetch(url, request);
+		const response = await reach(url, request);
 		await commitCredentialResponse(response, kind, expectedVersion);
 		return response;
 	};
@@ -242,12 +256,14 @@ export async function credentialFetch(
 		: fallbackFetch(url, request, kind, version);
 }
 export async function authResponse(response: Response) {
-	const result = await response.json();
+	const result = await readJson(response);
 	if (!response.ok) {
 		const code = typeof result.authCode === 'string' ? result.authCode : String(response.status);
+		// Refused fields arrive as a list with one message for each failed check.
+		const message = Array.isArray(result.message) ? result.message.join(', ') : result.message;
 		throw new AuthRequestError(
 			code,
-			typeof result.message === 'string' ? result.message : 'Authentication request failed.',
+			typeof message === 'string' ? message : 'Authentication request failed.',
 			[
 				'UNAUTHORIZED',
 				'SESSION_REVOKED',
@@ -313,7 +329,7 @@ export function refreshAccessToken(force = false): Promise<string> {
 			try {
 				response =
 					typeof locks()?.request === 'function'
-						? await fetch(`${apiOrigin}/auth/refresh`, { ...options, signal: controller.signal })
+						? await reach(`${apiOrigin}/auth/refresh`, { ...options, signal: controller.signal })
 						: await fallbackFetch(`${apiOrigin}/auth/refresh`, options, 'refresh', version);
 			} finally {
 				clearTimeout(timeout);
@@ -369,7 +385,7 @@ export async function sessionRequest(path: string, method = 'GET', body?: unknow
 		kind,
 	);
 	if (response.status === 401) {
-		const detail = await response.clone().json();
+		const detail = await readJson(response.clone());
 		if (detail.authCode === 'ACCESS_TOKEN_EXPIRED') {
 			if (tokenIdentity(getJwtToken()) !== tokenIdentity(token))
 				throw new AuthRequestError('STALE', 'Authentication changed. Please retry.');

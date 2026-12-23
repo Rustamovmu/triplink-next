@@ -18,6 +18,7 @@ const load = (file, mocks) => {
 	return exported;
 };
 const { safeReturnUrl } = load('libs/auth/returnUrl.ts', {});
+const errors = load('libs/triplink/errors.ts', {});
 const policy = load('libs/auth/security.ts', { './runtime': {}, './returnUrl': { safeReturnUrl } });
 const t = (key, values = {}) => key.replace(/{{(\w+)}}/g, (_, name) => values[name] ?? '');
 async function environment(work) {
@@ -244,6 +245,7 @@ test('security controls prevent final-provider unlinking, display recovery codes
 		const requests = [];
 		class AuthRequestError extends Error {}
 		const { SecuritySettings } = load('libs/components/triplink/SecuritySettings.tsx', {
+			'../../triplink/errors': errors,
 			...shared,
 			'@apollo/client': { useReactiveVar: () => member, useMutation: () => [async () => {}] },
 			'../../../apollo/store': {},
@@ -352,6 +354,7 @@ for (const operation of [
 			});
 			class AuthRequestError extends Error {}
 			const { SecuritySettings } = load('libs/components/triplink/SecuritySettings.tsx', {
+				'../../triplink/errors': errors,
 				...shared,
 				'@apollo/client': apollo,
 				'../../../apollo/store': {},

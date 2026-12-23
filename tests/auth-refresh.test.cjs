@@ -158,13 +158,42 @@ test('temporary network failure retains authentication and retries the same rota
 		ctx.setResponse(async () => {
 			throw new Error('offline');
 		});
-		await assert.rejects(tab.runtime.refreshAccessToken(), /offline/);
+		await assert.rejects(tab.runtime.refreshAccessToken(), {
+			code: 'NETWORK',
+			message: 'Unable to reach the server. Please retry.',
+		});
 		assert.equal(tab.token, old);
 		assert.equal(ctx.invalidations, 0);
 		const id = ctx.calls[0].options.headers['X-Refresh-Request-Id'];
 		ctx.setResponse(async () => new Response(JSON.stringify({ accessToken: token() }), { status: 200 }));
 		await tab.runtime.refreshAccessToken();
 		assert.equal(ctx.calls[1].options.headers['X-Refresh-Request-Id'], id);
+	} finally {
+		ctx.cleanup();
+	}
+});
+test('account requests name an unreachable server and keep the member signed in', async () => {
+	const ctx = environment();
+	try {
+		const tab = ctx.create(token());
+		const { sessionRequest, credentialFetch, authResponse } = tab.runtime;
+		const signedIn = tab.token;
+		for (const reply of [
+			async () => {
+				throw new TypeError('Failed to fetch');
+			},
+			async () => new Response('<html>Bad gateway</html>', { status: 502 }),
+			async () => new Response('<html>Sign in</html>', { status: 401 }),
+		]) {
+			ctx.setResponse(reply);
+			for (const request of [
+				() => sessionRequest('recovery-codes/generate', 'POST'),
+				async () => authResponse(await credentialFetch('http://localhost/auth/password/forgot', { method: 'POST' })),
+			])
+				await assert.rejects(request(), { code: 'NETWORK', message: 'Unable to reach the server. Please retry.' });
+		}
+		assert.equal(tab.token, signedIn);
+		assert.equal(ctx.invalidations, 0);
 	} finally {
 		ctx.cleanup();
 	}
@@ -296,6 +325,57 @@ test('SharedWorker fallback serializes refresh and survives a closed requesting 
 	assert.equal(response.status, 200);
 	assert.ok(JSON.parse(response.body).accessToken);
 	assert.equal(calls, 1);
+});
+test('a refused field in an account request keeps the message of the API', async () => {
+	const ctx = environment();
+	try {
+		const { sessionRequest } = ctx.create(token()).runtime;
+		const refuse = (message) =>
+			ctx.setResponse(
+				async () => new Response(JSON.stringify({ message, error: 'Bad Request', statusCode: 400 }), { status: 400 }),
+			);
+		refuse(['email must be an email', 'email must be a string']);
+		await assert.rejects(sessionRequest('email/verification/request', 'POST', { email: 'name@gmail' }), {
+			code: '400',
+			message: 'email must be an email, email must be a string',
+		});
+		refuse('Current password is incorrect!');
+		await assert.rejects(sessionRequest('security/reauthenticate', 'POST', {}), {
+			message: 'Current password is incorrect!',
+		});
+	} finally {
+		ctx.cleanup();
+	}
+});
+test('the shared worker path names an unreachable server too', async (t) => {
+	const ctx = environment();
+	try {
+		let worker;
+		Object.defineProperty(global, 'navigator', { configurable: true, value: {} });
+		Object.defineProperty(global, 'SharedWorker', {
+			configurable: true,
+			value: class {
+				constructor() {
+					worker = this;
+					this.port = { start() {}, postMessage: (data) => (this.sent = data) };
+				}
+			},
+		});
+		t.mock.timers.enable({ apis: ['setTimeout'] });
+		const tab = ctx.create(token());
+		for (const fail of [
+			() => worker.port.onmessage({ data: { id: worker.sent.id, kind: 'session', error: 'Failed to fetch' } }),
+			() => worker.onerror(),
+			() => t.mock.timers.tick(20000),
+		]) {
+			const request = tab.runtime.credentialFetch('http://localhost/auth/sessions', {});
+			fail();
+			await assert.rejects(request, { code: 'NETWORK', message: 'Unable to reach the server. Please retry.' });
+		}
+		assert.equal(ctx.invalidations, 0);
+	} finally {
+		ctx.cleanup();
+	}
 });
 test('browsers without Web Locks or SharedWorker fail safely instead of racing rotations', async () => {
 	const ctx = environment();
