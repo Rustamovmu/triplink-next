@@ -40,13 +40,14 @@ const categories: ArticleCategory[] = ['FREE', 'RECOMMEND', 'NEWS', 'HUMOR'];
 export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: () => Promise<unknown> }) {
 	const { t } = useTranslation('common');
 
-	const action = useAction();
+	const action = useAction({ reveal: true });
+	const photo = useAction({ reveal: true });
 	const [image, setImage] = useState(article?.articleImage ?? '');
 	const [content, setContent] = useState(article?.articleContent ?? '');
 	const [contentError, setContentError] = useState('');
 	const [editorReady, setEditorReady] = useState(false);
 	const [uploadBusy, setUploadBusy] = useState(false);
-	const busy = action.busy || uploadBusy;
+	const busy = action.busy || photo.busy || uploadBusy;
 	const [create] = useMutation(CREATE_ARTICLE);
 	const [update] = useMutation(UPDATE_ARTICLE);
 	return (
@@ -74,7 +75,6 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 				});
 			}}
 		>
-			{action.feedback}
 			<TextField select name="category" label={t('Category')} defaultValue={article?.articleCategory ?? 'FREE'}>
 				{categories.map((value) => (
 					<MenuItem key={value} value={value}>
@@ -89,10 +89,11 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 				defaultValue={article?.articleTitle ?? ''}
 				inputProps={{ minLength: 3, maxLength: 50 }}
 			/>
-			<Teditor key={article?._id ?? 'new'} initialContent={article?.articleContent ?? ''} disabled={action.busy}
+			<Teditor key={article?._id ?? 'new'} initialContent={article?.articleContent ?? ''} disabled={action.busy || photo.busy}
 				onChange={(value) => { setContent(value); setContentError(''); }} onReady={setEditorReady}
 				onUploadBusy={setUploadBusy} onError={setContentError} />
 			{contentError && <Alert severity="error">{t(contentError)}</Alert>}
+			{photo.feedback}
 			<Button component="label" variant="outlined" disabled={busy}>
 				{t('Upload article image')}
 				<input
@@ -102,7 +103,7 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 					hidden
 					onChange={(e) => {
 						const files = Array.from(e.target.files ?? []);
-						void action.run(async () => setImage((await uploadImages(files, 'article'))[0]));
+						void photo.run(async () => setImage((await uploadImages(files, 'article'))[0]));
 						e.target.value = '';
 					}}
 				/>
@@ -120,6 +121,7 @@ export function ArticleForm({ article, onSaved }: { article?: Article; onSaved: 
 					sx={{ maxWidth: '100%', maxHeight: 250, objectFit: 'contain' }}
 				/>
 			)}
+			{action.feedback}
 			<Button type="submit" variant="contained" disabled={busy || !editorReady}>
 				{t(article ? 'Save article' : 'Publish article')}
 			</Button>

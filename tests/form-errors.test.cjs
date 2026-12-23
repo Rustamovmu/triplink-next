@@ -40,44 +40,77 @@ async function environment(locale, work) {
 	const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
 	Object.assign(global, { window: dom.window, document: dom.window.document, FormData: dom.window.FormData });
 	global.IS_REACT_ACT_ENVIRONMENT = true;
+	// jsdom has no layout, so this only records what would be scrolled into view.
+	const scrolled = [];
+	dom.window.HTMLElement.prototype.scrollIntoView = function (options) {
+		scrolled.push({ element: this, ...options });
+	};
 	const root = createRoot(document.getElementById('root'));
 	const box = ({ children, component = 'div', onSubmit }) => React.createElement(component, { onSubmit }, children);
 	const t = (key, options = {}) => dictionaries[locale][key] ?? options.defaultValue ?? key;
-	const state = { member: null, error: null };
+	const security = { hasPassword: true, identities: [], events: [], recoveryCodesRemaining: 0 };
+	const state = { member: null, error: null, security, providers: [], list: [] };
+	// Every request fails with state.error, or waits for state.pending when it is set.
 	const fail = async () => {
-		throw state.error;
+		await state.pending;
+		if (state.error) throw state.error;
+		return {};
+	};
+	const Editor = ({ onChange, onReady }) => {
+		React.useEffect(() => {
+			onReady(true);
+			onChange('A synthetic story');
+		}, []);
+		return null;
 	};
 	const shared = {
 		react: React,
 		'next-i18next': { useTranslation: () => ({ t, i18n: { language: locale } }) },
 		'@mui/material': {
-			...Object.fromEntries(['Avatar', 'InputAdornment', 'Stack'].map((name) => [name, box])),
-			Alert: ({ children, severity }) =>
-				React.createElement('div', { role: 'alert', 'data-severity': severity }, children),
+			...Object.fromEntries(
+				['Avatar', 'Box', 'InputAdornment', 'MenuItem', 'Stack', 'Typography'].map((name) => [name, box]),
+			),
+			Alert: React.forwardRef(function Alert({ children, severity, action }, ref) {
+				return React.createElement('div', { ref, role: 'alert', 'data-severity': severity }, children, action);
+			}),
 			Button: ({ children, component = 'button', onClick, disabled, type = 'button' }) =>
 				React.createElement(component, { onClick, disabled, type }, children),
 			CircularProgress: () => null,
 			IconButton: () => null,
 			TextField: ({ name, type, defaultValue }) => React.createElement('input', { name, type, defaultValue }),
+			Card: box,
+			CardContent: box,
 		},
 		'@apollo/client': {
 			useReactiveVar: (name) => (name === 'member' ? state.member : 'authenticated'),
 			useMutation: () => [fail],
+			useApolloClient: () => ({}),
+			useQuery: () => ({ data: { result: { list: state.list, metaCounter: [] } }, refetch: async () => {} }),
 		},
 		'../../../apollo/store': { memberVar: 'member', sessionVar: 'session' },
 		'../../../apollo/user/triplink': {},
-		'../../types/triplink': {},
-		'../../uploads': {},
+		'../../../apollo/admin/triplink': {},
+		'../../types/triplink': load('libs/types/triplink/index.ts'),
+		'../../uploads': { uploadImages: fail },
 		'../../auth': { acceptAuth: fail, logIn: fail, signUp: fail, safeReturnUrl: () => '/' },
 		'../../auth/runtime': {
 			AuthRequestError: class extends Error {},
-			sessionRequest: async () => ({ hasPassword: true, identities: [], events: [], recoveryCodesRemaining: 0 }),
+			sessionRequest: async (path) => {
+				if (path !== 'security') return fail();
+				if (!state.security) throw new Error('offline');
+				return state.security;
+			},
 		},
 		'../../auth/security': {
 			...load('libs/auth/security.ts', { './runtime': {}, './returnUrl': {} }),
-			availableProviders: async () => [],
+			availableProviders: async () => state.providers,
+			startProvider: fail,
 		},
 		'../../triplink/errors': load('libs/triplink/errors.ts'),
+		'../../triplink/BrowsingMemoryProvider': {},
+		'./ArticleContent': {},
+		'./articleFormat': { articleContentError: () => '' },
+		'next/dynamic': { __esModule: true, default: () => Editor },
 		'next/image': { __esModule: true, default: () => null },
 		'next/link': { __esModule: true, default: () => null },
 		'next/router': { useRouter: () => ({ query: {}, push: async () => {} }) },
@@ -92,14 +125,20 @@ async function environment(locale, work) {
 		state.error = apiError(...error);
 		for (const [name, value] of Object.entries(values)) document.querySelector(`[name="${name}"]`).value = value;
 		const form = document.querySelector(`[name="${Object.keys(values)[0]}"]`).closest('form');
-		await act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+		await send(form);
 		const alerts = [...document.querySelectorAll('[role="alert"][data-severity="error"]')];
 		return alerts.map((alert) => alert.textContent);
 	};
-	const click = (key) =>
-		act(async () => [...document.querySelectorAll('button')].find((button) => button.textContent === t(key)).click());
+	const button = (key) => [...document.querySelectorAll('button')].find((item) => item.textContent === t(key));
+	const click = (key) => act(async () => button(key).click());
+	const send = (form) =>
+		act(async () => form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+	const upload = () =>
+		act(async () =>
+			document.querySelector('input[type="file"]').dispatchEvent(new window.Event('change', { bubbles: true })),
+		);
 	try {
-		await work({ shared, state, render, submit, click });
+		await work({ shared, state, scrolled, render, submit, click, button, send, upload });
 	} finally {
 		await act(async () => root.unmount());
 		dom.window.close();
@@ -162,3 +201,138 @@ test('an ended session and other conflicts keep their own guidance', () => {
 	assert.equal(errorMessage(ended), 'Please login again.');
 	assert.equal(errorMessage(apiError('CONFLICT', 'Update failed!')), 'This record changed. Refresh and try again.');
 });
+
+const messages = () => [
+	...document.querySelectorAll('[role="alert"]:is([data-severity="error"], [data-severity="success"])'),
+];
+// The only message on the page is directly before the given element, and the page was moved just far enough to show it.
+const assertBefore = (scrolled, element, severity = 'error', label = '') => {
+	assert.equal(messages().length, 1, `${label}: one message`);
+	assert.equal(messages()[0].dataset.severity, severity, label);
+	assert.ok(element.previousElementSibling?.contains(messages()[0]), `${label}: the message is not beside the button`);
+	assert.equal(scrolled.length, 1, `${label}: scrolled once`);
+	assert.deepEqual(scrolled.pop(), { element: messages()[0], block: 'nearest' }, label);
+};
+const failure = apiError(...samePassword);
+const tour = {
+	_id: 'one',
+	tourTitle: 'A synthetic tour',
+	tourDescription: 'A synthetic description of a tour.',
+	tourPrice: 1,
+	tourDiscountPrice: null,
+	...Object.fromEntries(
+		['Images', 'AvailableDates', 'Languages', 'Transportation', 'Meals', 'Itinerary', 'IncludedServices']
+			.concat('ExcludedServices')
+			.map((name) => [`tour${name}`, []]),
+	),
+};
+
+test('sign-in and sign-up show their message above the button that was pressed', () =>
+	environment('en', async ({ shared, scrolled, render, submit, click }) => {
+		const { default: Join } = load('libs/components/triplink/Join.tsx', shared);
+		await render(Join);
+		const values = { nick: 'traveler', password: passwords.newPassword };
+		const pressed = () => document.querySelector('button[type="submit"]');
+		await submit(values, wrongSignIn);
+		assertBefore(scrolled, pressed(), 'error', 'sign-in');
+		await click('Register');
+		await submit({ ...values, confirmPassword: values.password }, takenAccount);
+		assertBefore(scrolled, pressed(), 'error', 'sign-up');
+	}));
+for (const [name, file, component, props] of [
+	['profile', 'libs/components/triplink/Members.tsx', 'ProfileForm', { member }],
+	['tour', 'libs/components/triplink/TourManagement.tsx', 'TourForm', { tour, onSaved: async () => {} }],
+	['article', 'libs/components/triplink/Community.tsx', 'ArticleForm', { onSaved: async () => {} }],
+])
+	test(`the ${name} form shows save and upload messages beside their own buttons`, () =>
+		environment('en', async ({ shared, state, scrolled, render, send, upload }) => {
+			const { [component]: Form } = load(file, shared);
+			const save = () => document.querySelector('button[type="submit"]');
+			// The profile and tour buttons are alone in a bar at the end of the form.
+			const saveBar = () => (save().parentElement === document.querySelector('form') ? save() : save().parentElement);
+			const uploadButton = () => document.querySelector('input[type="file"]').closest('label');
+			await render(Form, props);
+			state.error = failure;
+			await send(document.querySelector('form'));
+			assertBefore(scrolled, saveBar(), 'error', 'save');
+
+			await render(Form, { ...props, key: 'fresh' });
+			await upload();
+			assertBefore(scrolled, uploadButton(), 'error', 'upload');
+
+			// Neither can start while the other is running.
+			state.error = null;
+			for (const start of [upload, () => send(document.querySelector('form'))]) {
+				let release;
+				state.pending = new Promise((resolve) => (release = resolve));
+				await start();
+				assert.equal(save().disabled, true);
+				assert.equal(uploadButton().hasAttribute('disabled'), true);
+				await act(async () => release());
+				assert.equal(save().disabled, false);
+				assert.equal(uploadButton().hasAttribute('disabled'), false);
+			}
+		}));
+test('each security action shows its message in its own section', () =>
+	environment('en', async ({ shared, state, scrolled, render, click, button, send }) => {
+		state.member = member;
+		state.providers = ['GOOGLE', 'TELEGRAM'];
+		state.security = { ...state.security, emailDeliveryAvailable: true, identities: [{ provider: 'GOOGLE' }] };
+		const { SecuritySettings } = load('libs/components/triplink/SecuritySettings.tsx', shared);
+		await render(SecuritySettings);
+		const field = (name) => document.querySelector(`[name="${name}"]`);
+		const submitButton = (name) => field(name).closest('form').querySelector('button[type="submit"]');
+		const password = () => {
+			for (const name of ['currentPassword', 'newPassword', 'confirmPassword'])
+				field(name).value = passwords.newPassword;
+			return send(field('newPassword').closest('form'));
+		};
+		await click('Disconnect {{provider}}');
+		const actions = [
+			['connect', () => click('Connect {{provider}}'), () => button('Connect {{provider}}').closest('li')],
+			[
+				'disconnect',
+				() => click('Confirm disconnect'),
+				() => button('Confirm disconnect')?.closest('[role="alert"]') ?? document.querySelector('ul + *'),
+			],
+			['identity', () => send(field('reauthPassword').closest('form')), () => submitButton('reauthPassword')],
+			['password', password, () => submitButton('newPassword')],
+			['email', () => send(field('email').closest('form')), () => submitButton('email')],
+			['codes', () => click('Generate new recovery codes'), () => button('Generate new recovery codes')],
+			['others', () => click('Log out all other devices'), () => button('Log out all other devices')],
+		];
+		state.error = failure;
+		for (const [label, run, element] of actions) {
+			await run();
+			assertBefore(scrolled, element(), 'error', label);
+		}
+		state.error = null;
+		for (const [label, run, element] of actions.filter(([name]) => ['identity', 'email', 'others'].includes(name))) {
+			await run();
+			assertBefore(scrolled, element(), 'success', label);
+		}
+	}));
+test('a failed load of the security page is shown at the top until it works', () =>
+	environment('en', async ({ shared, state, render, click }) => {
+		state.member = member;
+		const { security } = state;
+		state.security = null;
+		const { SecuritySettings } = load('libs/components/triplink/SecuritySettings.tsx', shared);
+		await render(SecuritySettings);
+		assert.equal(document.querySelector('.triplink-security').firstElementChild, messages()[0]);
+		assert.match(messages()[0].textContent, /Unable to load account security/);
+		state.security = security;
+		await click('Retry');
+		assert.equal(messages().length, 0);
+	}));
+test('a list with one message for many rows does not move the page', () =>
+	environment('en', async ({ shared, state, scrolled, render, click }) => {
+		state.member = { ...member, memberType: 'USER' };
+		state.error = failure;
+		state.list = [{ _id: 'row', isFollowing: false, memberData: { ...member, _id: 'two', memberType: 'AGENT' } }];
+		const { Follows } = load('libs/components/triplink/Members.tsx', shared);
+		await render(Follows, { memberId: 'one' });
+		await click('Follow');
+		assert.equal(messages().length, 1);
+		assert.equal(scrolled.length, 0);
+	}));

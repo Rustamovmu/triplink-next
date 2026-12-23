@@ -24,7 +24,9 @@ export function ProfileForm({ member }: { member: Member }) {
 	const { t } = useTranslation('common');
 
 	const [image, setImage] = useState(member.memberImage);
-	const action = useAction();
+	const action = useAction({ reveal: true });
+	const photo = useAction({ reveal: true });
+	const busy = action.busy || photo.busy;
 	const [update] = useMutation(PROFILE_UPDATE);
 	const submit = (event: React.FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -64,7 +66,6 @@ export function ProfileForm({ member }: { member: Member }) {
 			onSubmit={submit}
 			className="triplink-profile-form triplink-workspace-form"
 		>
-			{action.feedback}
 			<div className="triplink-profile-form__photo">
 				<Avatar src={image ? imageUrl(image) : undefined} alt={member.memberNick} sx={{ width: 80, height: 80 }}>
 					{member.memberNick[0]?.toUpperCase()}
@@ -72,7 +73,8 @@ export function ProfileForm({ member }: { member: Member }) {
 				<div>
 					<h3>{t('Profile photo')}</h3>
 					<p>{t('Choose a photo for your public profile.')}</p>
-					<Button component="label" variant="outlined" disabled={action.busy}>
+					{photo.feedback}
+					<Button component="label" variant="outlined" disabled={busy}>
 						{t('Upload profile image')}
 						<input
 							type="file"
@@ -80,7 +82,7 @@ export function ProfileForm({ member }: { member: Member }) {
 							hidden
 							onChange={(e) => {
 								const files = Array.from(e.target.files ?? []);
-								void action.run(async () => setImage((await uploadImages(files, 'member'))[0]));
+								void photo.run(async () => setImage((await uploadImages(files, 'member'))[0]));
 								e.target.value = '';
 							}}
 						/>
@@ -131,8 +133,9 @@ export function ProfileForm({ member }: { member: Member }) {
 					/>
 				</div>
 			</details>
+			{action.feedback}
 			<div className="triplink-profile-form__footer">
-				<Button disabled={action.busy} type="submit" variant="contained" disableElevation>
+				<Button disabled={busy} type="submit" variant="contained" disableElevation>
 					{t('Save profile')}
 				</Button>
 			</div>

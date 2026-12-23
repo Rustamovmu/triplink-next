@@ -4714,6 +4714,10 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
 .triplink-security h3 { font-family: 'TripLink Outfit', sans-serif; font-size: 23px; margin: 0 0 12px; }
 .triplink-security p { color: #506d75; font-size: 14px; line-height: 1.7; margin: 12px 0 20px; }
 .triplink-security .MuiStack-root { max-width: 560px; }
+// Keeps a message that is scrolled into view clear of the fixed header and the chat buttons.
+.triplink-form-message { scroll-margin: 104px 0 88px; }
+.triplink-profile-form__photo .triplink-form-message, .triplink-tour-form__photos > .triplink-form-message { margin-bottom: 12px; }
+.triplink-security > .MuiAlert-root, .triplink-security > section > .MuiAlert-root { margin: 20px 0; }
 .triplink-security__providers, .triplink-security__events { list-style: none; margin: 20px 0; padding: 0; }
 .triplink-security__providers > li, .triplink-security__events > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid #e4ecee; }
 .triplink-security__providers > li > div { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

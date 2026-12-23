@@ -10,6 +10,7 @@ import { availableProviders, AuthProvider, SecurityStatus, startProvider, validN
 import { ActiveSessions } from './ActiveSessions';
 import { ProviderIcon } from './ProviderButtons';
 const names = { GOOGLE: 'Google', TELEGRAM: 'Telegram', KAKAO: 'Kakao' };
+type Place = AuthProvider | 'disconnect' | 'identity' | 'password' | 'email' | 'codes' | 'others';
 const eventLabels: Record<string, string> = {
 	SIGNED_IN: 'Signed in',
 	REAUTHENTICATED: 'Identity confirmed',
@@ -28,8 +29,11 @@ export function SecuritySettings() {
 	const [status, setStatus] = useState<SecurityStatus | null>(null);
 	const [providers, setProviders] = useState<AuthProvider[]>([]);
 	const [busy, setBusy] = useState(false);
+	const [loadError, setLoadError] = useState('');
 	const [error, setError] = useState('');
 	const [success, setSuccess] = useState('');
+	const [place, setPlace] = useState<Place>('identity');
+	const notice = useRef<HTMLDivElement>(null);
 	const [codes, setCodes] = useState<string[]>([]);
 	const [reauth, setReauth] = useState(false);
 	const [disconnect, setDisconnect] = useState<AuthProvider | null>(null);
@@ -47,11 +51,15 @@ export function SecuritySettings() {
 			if (current === epoch.current) {
 				setStatus(account);
 				setProviders(enabled);
+				setLoadError('');
 			}
 		} catch {
-			if (current === epoch.current) setError('Unable to load account security. Please retry.');
+			if (current === epoch.current) setLoadError('Unable to load account security. Please retry.');
 		}
 	};
+	useEffect(() => {
+		if (error || success) notice.current?.scrollIntoView({ block: 'nearest' });
+	}, [error, success]);
 	const invalidate = () => {
 		epoch.current++;
 	};
@@ -60,13 +68,15 @@ export function SecuritySettings() {
 		setCodes([]);
 		setSuccess('');
 		setError('');
+		setLoadError('');
 		void load();
 		return invalidate;
 	}, [member?._id]); // eslint-disable-line react-hooks/exhaustive-deps
-	const run = async (work: () => Promise<unknown>, message = '', refreshSessions = false) => {
+	const run = async (at: Place, work: () => Promise<unknown>, message = '', refreshSessions = false) => {
 		if (lock.current) return;
 		lock.current = true;
 		setBusy(true);
+		setPlace(at);
 		setError('');
 		setSuccess('');
 		const current = epoch.current;
@@ -92,17 +102,27 @@ export function SecuritySettings() {
 			dateStyle: 'medium',
 			timeStyle: 'short',
 		}).format(new Date(value));
+	// The page is long, so each message is shown by the button that was used.
+	const feedback = (at: Place) =>
+		at !== place ? null : error ? (
+			<Alert ref={notice} className="triplink-form-message" severity="error">
+				{t(error, { defaultValue: t('Something went wrong!') })}
+			</Alert>
+		) : success ? (
+			<Alert ref={notice} className="triplink-form-message" severity="success">
+				{t(success)}
+			</Alert>
+		) : null;
 	return (
 		<div className="triplink-security" aria-busy={busy}>
-			{error && (
+			{loadError && (
 				<Alert
 					severity="error"
 					action={!status ? <Button onClick={() => void load()}>{t('Retry')}</Button> : undefined}
 				>
-					{t(error, { defaultValue: t('Something went wrong!') })}
+					{t(loadError, { defaultValue: t('Something went wrong!') })}
 				</Alert>
 			)}
-			{success && <Alert severity="success">{t(success)}</Alert>}
 			{!status ? (
 				<div role="status">
 					<CircularProgress size={24} aria-label={t('Loading account security')} />
@@ -118,37 +138,43 @@ export function SecuritySettings() {
 							{(['GOOGLE', 'TELEGRAM', 'KAKAO'] as AuthProvider[]).map((provider) => {
 								const connected = status.identities.some((i) => i.provider === provider);
 								return (
-									<li key={provider}>
-										<div>
-											<ProviderIcon provider={provider} />
-											<strong>{names[provider]}</strong>
-											<span>{t(connected ? 'Connected' : 'Not connected')}</span>
-										</div>
-										{connected ? (
-											<Button
-												color="error"
-												disabled={busy || (!status.hasPassword && status.identities.length === 1)}
-												onClick={() => setDisconnect(provider)}
-											>
-												{t('Disconnect {{provider}}', { provider: names[provider] })}
-											</Button>
-										) : providers.includes(provider) ? (
-											<Button
-												disabled={busy}
-												onClick={() => void run(() => startProvider(provider, 'LINK', '/mypage?category=security'))}
-											>
-												{t('Connect {{provider}}', { provider: names[provider] })}
-											</Button>
-										) : (
-											<span>{t('Unavailable')}</span>
-										)}
-									</li>
+									<React.Fragment key={provider}>
+										{feedback(provider) && <li>{feedback(provider)}</li>}
+										<li>
+											<div>
+												<ProviderIcon provider={provider} />
+												<strong>{names[provider]}</strong>
+												<span>{t(connected ? 'Connected' : 'Not connected')}</span>
+											</div>
+											{connected ? (
+												<Button
+													color="error"
+													disabled={busy || (!status.hasPassword && status.identities.length === 1)}
+													onClick={() => setDisconnect(provider)}
+												>
+													{t('Disconnect {{provider}}', { provider: names[provider] })}
+												</Button>
+											) : providers.includes(provider) ? (
+												<Button
+													disabled={busy}
+													onClick={() =>
+														void run(provider, () => startProvider(provider, 'LINK', '/mypage?category=security'))
+													}
+												>
+													{t('Connect {{provider}}', { provider: names[provider] })}
+												</Button>
+											) : (
+												<span>{t('Unavailable')}</span>
+											)}
+										</li>
+									</React.Fragment>
 								);
 							})}
 						</ul>
 						{!status.hasPassword && status.identities.length === 1 && (
 							<p>{t('Add a password or connect another provider before disconnecting your only sign-in method.')}</p>
 						)}
+						{feedback('disconnect')}
 						{disconnect && (
 							<Alert severity="warning">
 								<p>
@@ -158,6 +184,7 @@ export function SecuritySettings() {
 									disabled={busy}
 									onClick={() =>
 										void run(
+											'disconnect',
 											async () => {
 												await sessionRequest(`identities/${disconnect.toLowerCase()}`, 'DELETE');
 												setDisconnect(null);
@@ -186,11 +213,15 @@ export function SecuritySettings() {
 									event.preventDefault();
 									const form = event.currentTarget;
 									const password = String(new FormData(form).get('reauthPassword') ?? '');
-									void run(async () => {
-										await sessionRequest('security/reauthenticate', 'POST', { password });
-										form.reset();
-										setReauth(false);
-									}, 'Identity confirmed. You can retry your security change.');
+									void run(
+										'identity',
+										async () => {
+											await sessionRequest('security/reauthenticate', 'POST', { password });
+											form.reset();
+											setReauth(false);
+										},
+										'Identity confirmed. You can retry your security change.',
+									);
 								}}
 							>
 								<TextField
@@ -201,24 +232,30 @@ export function SecuritySettings() {
 									autoComplete="current-password"
 									inputProps={{ maxLength: 1024 }}
 								/>
+								{feedback('identity')}
 								<Button disabled={busy} type="submit" variant={reauth ? 'contained' : 'outlined'}>
 									{t('Confirm identity')}
 								</Button>
 							</Stack>
 						) : (
-							<Stack direction="row" flexWrap="wrap" gap={1}>
-								{status.identities
-									.filter((i) => providers.includes(i.provider))
-									.map((i) => (
-										<Button
-											key={i.provider}
-											disabled={busy}
-											onClick={() => void run(() => startProvider(i.provider, 'REAUTH', '/mypage?category=security'))}
-										>
-											{t('Confirm with {{provider}}', { provider: names[i.provider] })}
-										</Button>
-									))}
-							</Stack>
+							<>
+								{feedback('identity')}
+								<Stack direction="row" flexWrap="wrap" gap={1}>
+									{status.identities
+										.filter((i) => providers.includes(i.provider))
+										.map((i) => (
+											<Button
+												key={i.provider}
+												disabled={busy}
+												onClick={() =>
+													void run('identity', () => startProvider(i.provider, 'REAUTH', '/mypage?category=security'))
+												}
+											>
+												{t('Confirm with {{provider}}', { provider: names[i.provider] })}
+											</Button>
+										))}
+								</Stack>
+							</>
 						)}
 					</section>
 					<section aria-labelledby="security-password-title">
@@ -232,6 +269,7 @@ export function SecuritySettings() {
 								const form = event.currentTarget,
 									data = new FormData(form);
 								void run(
+									'password',
 									async () => {
 										const password = String(data.get('newPassword') ?? '');
 										if (!validNewPassword(password)) throw new Error('Use a password with at least 12 characters.');
@@ -284,6 +322,7 @@ export function SecuritySettings() {
 								autoComplete="new-password"
 								inputProps={{ minLength: 12, maxLength: 1024 }}
 							/>
+							{feedback('password')}
 							<Button disabled={busy} variant="contained" type="submit">
 								{t(status.hasPassword ? 'Change password' : 'Add password')}
 							</Button>
@@ -309,6 +348,7 @@ export function SecuritySettings() {
 									event.preventDefault();
 									const email = String(new FormData(event.currentTarget).get('email') ?? '');
 									void run(
+										'email',
 										() => sessionRequest('email/verification/request', 'POST', { email }),
 										'Verification email sent. Follow its link to confirm your recovery address.',
 									);
@@ -322,6 +362,7 @@ export function SecuritySettings() {
 									autoComplete="email"
 									inputProps={{ maxLength: 254 }}
 								/>
+								{feedback('email')}
 								<Button disabled={busy} type="submit" variant="outlined">
 									{t('Send verification email')}
 								</Button>
@@ -330,14 +371,19 @@ export function SecuritySettings() {
 							<p>{t('Email delivery is not configured. Save recovery codes to protect your account.')}</p>
 						)}
 						<p>{t('{{count}} unused recovery codes', { count: status.recoveryCodesRemaining })}</p>
+						{feedback('codes')}
 						<Button
 							disabled={busy}
 							variant="outlined"
 							onClick={() =>
-								void run(async () => {
-									const result = await sessionRequest('recovery-codes/generate', 'POST');
-									setCodes(result.codes);
-								}, 'New recovery codes generated. Previous codes are no longer valid.')
+								void run(
+									'codes',
+									async () => {
+										const result = await sessionRequest('recovery-codes/generate', 'POST');
+										setCodes(result.codes);
+									},
+									'New recovery codes generated. Previous codes are no longer valid.',
+								)
 							}
 						>
 							{t('Generate new recovery codes')}
@@ -359,11 +405,13 @@ export function SecuritySettings() {
 						)}
 					</section>
 					<ActiveSessions refreshKey={sessionRevision} />
+					{feedback('others')}
 					<Button
 						disabled={busy}
 						variant="outlined"
 						onClick={() =>
 							void run(
+								'others',
 								() => sessionRequest('sessions/revoke-others', 'POST'),
 								'Other devices have been signed out.',
 								true,

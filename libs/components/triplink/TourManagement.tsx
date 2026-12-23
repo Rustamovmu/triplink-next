@@ -105,7 +105,9 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 	const { t } = useTranslation('common');
 
 	const [form, setForm] = useState<TourInput>(() => (tour ? tourToInput(tour) : emptyTour));
-	const action = useAction();
+	const action = useAction({ reveal: true });
+	const photos = useAction({ reveal: true });
+	const busy = action.busy || photos.busy;
 	const [create] = useMutation(CREATE_TOUR);
 	const [update] = useMutation(UPDATE_TOUR);
 	const field = <K extends keyof TourInput>(key: K, value: TourInput[K]) =>
@@ -125,7 +127,6 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 	};
 	return (
 		<Stack component="form" spacing={2} onSubmit={submit} className="triplink-workspace-form triplink-tour-form">
-			{action.feedback}
 			<Alert severity="info">
 				{t(
 					'Departure times use your local timezone and are saved as ISO instants. Drafts can have empty departures and itinerary; submission requires images, departures, and itinerary.',
@@ -237,7 +238,8 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 			</fieldset>
 			<fieldset className="triplink-editor-section triplink-tour-form__photos">
 				<legend>{t('Tour photos')}</legend>
-				<Button component="label" variant="outlined" disabled={action.busy}>
+				{photos.feedback}
+				<Button component="label" variant="outlined" disabled={busy}>
 					{t('Upload tour images')}
 					<input
 						type="file"
@@ -246,7 +248,7 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 						hidden
 						onChange={(e) => {
 							const files = Array.from(e.target.files ?? []);
-							void action.run(async () => {
+							void photos.run(async () => {
 								if (form.tourImages.length + files.length > 20) throw new Error('At most 20 tour images.');
 								field('tourImages', [...form.tourImages, ...(await uploadImages(files, 'tour'))]);
 							});
@@ -415,8 +417,9 @@ export function TourForm({ tour, onSaved }: { tour?: Tour; onSaved: () => Promis
 					{t('Add itinerary day')}
 				</Button>
 			</fieldset>
+			{action.feedback}
 			<div className="triplink-tour-form__footer">
-				<Button type="submit" variant="contained" disabled={action.busy}>
+				<Button type="submit" variant="contained" disabled={busy}>
 					{t('Save draft')}
 				</Button>
 			</div>

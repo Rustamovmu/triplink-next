@@ -16,7 +16,7 @@ export default function Join() {
 	const router = useRouter();
 	const member = useReactiveVar(memberVar);
 	const [signup, setSignup] = useState(false);
-	const action = useAction();
+	const action = useAction({ reveal: true });
 	const [showPassword, setShowPassword] = useState(false);
 	return (
 		<section className="triplink-join" aria-labelledby="join-title">
@@ -75,7 +75,6 @@ export default function Join() {
 							)}
 						</p>
 					</header>
-					{action.feedback}
 					{typeof router.query.authError === 'string' && (
 						<Alert severity="warning">
 							{t(
@@ -182,6 +181,7 @@ export default function Join() {
 									{t('Forgot password?')}
 								</Link>
 							)}
+							{action.feedback}
 							<Button
 								className="triplink-join__submit"
 								type="submit"

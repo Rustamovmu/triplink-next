@@ -1,5 +1,5 @@
 import { errorMessage } from '../../triplink/errors';
-import React, { ReactNode, useRef, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, Button, CircularProgress, Container, Pagination, Stack, Typography } from '@mui/material';
 import { useReactiveVar } from '@apollo/client';
 import { sessionVar } from '../../../apollo/store';
@@ -74,11 +74,16 @@ export function Pager({
 		/>
 	) : null;
 }
-export function useAction() {
+// With reveal, the page scrolls just far enough to show a new message that is not fully visible.
+export function useAction({ reveal = false } = {}) {
 	const lock = useRef(false);
+	const message = useRef<HTMLDivElement>(null);
 	const [busy, setBusy] = useState(false);
 	const [notice, setNotice] = useState<{ severity: 'error' | 'success'; text: string } | null>(null);
 	const { t } = useTranslation('common');
+	useEffect(() => {
+		if (reveal && notice) message.current?.scrollIntoView({ block: 'nearest' });
+	}, [reveal, notice]);
 	const run = async (action: () => Promise<unknown>, success: string | null = 'Saved') => {
 		if (lock.current) return;
 		lock.current = true;
@@ -98,7 +103,12 @@ export function useAction() {
 		busy,
 		run,
 		feedback: notice && (
-			<Alert severity={notice.severity} onClose={() => setNotice(null)}>
+			<Alert
+				ref={message}
+				className={reveal ? 'triplink-form-message' : undefined}
+				severity={notice.severity}
+				onClose={() => setNotice(null)}
+			>
 				{t(notice.text, { defaultValue: t('Something went wrong!') })}
 			</Alert>
 		),
