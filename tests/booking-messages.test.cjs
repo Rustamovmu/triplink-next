@@ -8,6 +8,10 @@ const seatsGone = {
 	message: 'This departure does not have enough seats left or can no longer be booked.',
 	extensions: { code: 'BAD_REQUEST' },
 };
+const departureGone = {
+	message: 'The booked departure was moved or removed, so this booking can only be rejected.',
+	extensions: { code: 'BAD_REQUEST' },
+};
 const changed = {
 	message: 'This action is not available for the booking in its current state!',
 	extensions: { code: 'CONFLICT' },
@@ -137,6 +141,30 @@ test('a refused booking action loads the current booking and keeps its message',
 		assert.ok(!page.button('Confirm and reserve seats', page.card('TL-1')));
 		assert.ok(page.button('Confirm and reserve seats', page.card('TL-2')));
 		assert.deepEqual(page.texts(), [changedText]);
+	}));
+test('a booking without its departure says that it can only be rejected, and it can be', () =>
+	environment(async ({ state, page }) => {
+		state.rows = [booking('TL-1'), booking('TL-2')];
+		await page.show('AGENT', 'BookingsPanel');
+		const card = page.card('TL-1');
+		const button = page.button('Confirm and reserve seats', card);
+		state.answer = () => departureGone;
+		button.click();
+		const refusal = await page.message(departureGone.message);
+		assert.ok(card.contains(refusal), 'on the card that was used');
+		assert.ok(isBelow(refusal, button), 'below the button');
+		await page.settle();
+		assert.deepEqual(page.texts(), [departureGone.message]);
+
+		await page.choose('Reason (3–500 characters)', 'The departure has moved');
+		state.answer = () => {
+			state.rows = [booking('TL-1', { bookingStatus: 'REJECTED' }), booking('TL-2')];
+		};
+		page.button('Reject', page.card('TL-1')).click();
+		await page.message('Saved');
+		await page.settle();
+		assert.match(page.card('TL-1').textContent, /Booking status: REJECTED/);
+		assert.deepEqual(page.texts(), ['Saved']);
 	}));
 test('an unreachable server does not replace the booking list with an error', () =>
 	environment(async ({ state, page }) => {
