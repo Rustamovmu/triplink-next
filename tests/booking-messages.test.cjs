@@ -32,6 +32,7 @@ const environment = messagePage({
 		'REJECT_BOOKING',
 		'COMPLETE_BOOKING',
 		'ADMIN_REFUND',
+		'ADMIN_DECLINE_REFUND',
 		'ADMIN_EXPIRE',
 		'CREATE_REVIEW',
 		'CREATE_TOUR',
@@ -66,6 +67,11 @@ const booking = (code, values = {}) => ({
 	tourData: { tourTitle: 'A tour', tourStatus: 'ACTIVE', tourAvailableDates: [{ _id: 'date' }] },
 	...values,
 });
+// The hint about an open refund decision is always on such a booking, so it is not an answer to a button.
+const ignoreHint = (page) => {
+	const all = page.messages;
+	page.messages = () => all().filter((item) => item.textContent !== adminDecides);
+};
 const past = { selectedDate: day(-3), selectedEndDate: day(-2) };
 const cancelled = { tourTitle: 'A tour', tourStatus: 'CANCELLED', tourAvailableDates: [] };
 const actions = [
@@ -94,12 +100,20 @@ const actions = [
 		{ paymentStatus: 'REFUNDED' },
 		'Reason (3–500 characters)',
 	],
+	[
+		'ADMIN',
+		'Decline refund',
+		{ bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', ...past, tourData: cancelled },
+		{ bookingStatus: 'COMPLETED' },
+		'Reason (3–500 characters)',
+	],
 ];
 for (const [type, label, before, after, reason] of actions)
 	test(`${type} "${label}" shows its message below the button of the same booking`, () =>
 		environment(async ({ state, page, until }) => {
 			state.rows = [booking('TL-1', before), booking('TL-2', { bookingStatus: 'REJECTED' })];
 			window.confirm = () => true;
+			ignoreHint(page);
 			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN' });
 			await until(() => page.button(label), label);
 			const card = page.card('TL-1');
@@ -270,8 +284,10 @@ test('the message moves above the list when the booking leaves it, and goes away
 			assert.deepEqual(page.texts(), []);
 		}
 	}));
+const declineQuestion = 'Decline the refund for this booking? The booking will be completed and stay paid.';
 test('"Cancel" in a question sends nothing and shows no message', () =>
 	environment(async ({ state, page }) => {
+		ignoreHint(page);
 		const questions = [];
 		let answer;
 		window.confirm = (question) => {
@@ -303,9 +319,16 @@ test('"Cancel" in a question sends nothing and shows no message', () =>
 		await page.settle();
 		await page.choose('Reason (3–500 characters)', 'A good reason');
 		await cancel('Simulate refund');
+
+		state.rows = [booking('TL-1', { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', ...past, tourData: cancelled })];
+		await page.show('ADMIN', 'BookingsPanel', { admin: true, key: 'ended' });
+		await page.settle();
+		await page.choose('Reason (3–500 characters)', 'A good reason');
+		await cancel('Decline refund');
 		assert.deepEqual(questions, [
 			...Array(3).fill('Simulate payment for this booking?'),
 			...Array(3).fill('Simulate refund for this booking?'),
+			...Array(3).fill(declineQuestion),
 		]);
 		assert.equal(state.requests.length, 0);
 	}));
@@ -596,6 +619,57 @@ test('an admin finds the bookings that wait for a refund decision with one butto
 		await page.settle();
 		assert.deepEqual(page.texts(), ['Saved', 'No results']);
 	}));
+test('an admin declines a refund with a reason that everyone then sees', () =>
+	environment(async ({ state, page, until }) => {
+		const paid = { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', tourData: cancelled };
+		state.rows = [
+			booking('TL-ENDED', { ...paid, ...past }),
+			booking('TL-RUNNING', { ...paid, selectedDate: day(-1), selectedEndDate: day(1) }),
+		];
+		window.confirm = () => true;
+		await page.show('ADMIN', 'BookingsPanel', { admin: true });
+		await page.settle();
+		const [ended, running] = [page.card('TL-ENDED'), page.card('TL-RUNNING')];
+		assert.ok(page.button('Simulate refund', running) && !page.button('Decline refund', running));
+		assert.ok(page.button('Simulate refund', ended));
+		await page.choose('Reason (3–500 characters)', '  no  ', ended);
+		assert.ok(page.button('Decline refund', ended).disabled, 'the reason is too short');
+		await page.choose('Reason (3–500 characters)', '  It took place  ', ended);
+
+		state.answer = () => {
+			state.rows = [
+				booking('TL-ENDED', { ...paid, ...past, bookingStatus: 'COMPLETED', refundDeclineReason: 'It took place' }),
+			];
+		};
+		page.button('Decline refund', ended).click();
+		await until(() => page.card('TL-ENDED').textContent.includes('Refund declined: It took place'), 'the reason');
+		assert.deepEqual(state.requests, [
+			{
+				operationName: 'ADMIN_DECLINE_REFUND',
+				variables: { input: { bookingId: 'TL-ENDED', declineReason: 'It took place' } },
+			},
+		]);
+		await page.settle();
+		assert.ok(!page.button('Decline refund') && page.button('Simulate refund'), 'a later refund stays possible');
+
+		state.translate = (text) => `<${text}>`;
+		for (const type of ['USER', 'AGENT', 'ADMIN']) {
+			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN' });
+			await page.settle();
+			const { textContent } = page.card('TL-ENDED');
+			assert.ok(textContent.includes('<Refund declined:> It took place'), type);
+			assert.ok(!textContent.includes(adminDecides), type);
+		}
+
+		// After a later refund only the refund is shown.
+		state.rows = [{ ...state.rows[0], paymentStatus: 'REFUNDED', refundReason: 'Goodwill', refundReference: 'REF-1' }];
+		for (const type of ['USER', 'AGENT', 'ADMIN']) {
+			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN', key: `${type} refunded` });
+			await page.settle();
+			const { textContent } = page.card('TL-ENDED');
+			assert.ok(textContent.includes('<Refund:> Goodwill') && !textContent.includes('Refund declined'), type);
+		}
+	}));
 test('only an admin can filter bookings by the status of the tour', () =>
 	environment(async ({ state, page }) => {
 		state.rows = [booking('TL-1', { tourData: cancelled }), booking('TL-2')];
@@ -625,11 +699,20 @@ test('only an admin can filter bookings by the status of the tour', () =>
 		assert.deepEqual(filters(page), ['PENDING', 'UNPAID', 'ACTIVE']);
 		assert.ok(!page.card('TL-1') && page.card('TL-2'));
 	}));
+const declineTexts = ['Decline refund', 'Refund declined:', declineQuestion];
 test('the texts about cancelled tours exist in every language', () => {
 	const [english, ...others] = ['en', 'kr', 'uz'].map((locale) =>
 		JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8')),
 	);
-	for (const text of [tourCancelled, expired, adminDecides, cancelQuestion, 'Tour status', showDecisions]) {
+	for (const text of [
+		tourCancelled,
+		expired,
+		adminDecides,
+		cancelQuestion,
+		'Tour status',
+		showDecisions,
+		...declineTexts,
+	]) {
 		assert.equal(english[text], text);
 		for (const words of others) assert.ok(words[text] && words[text] !== text, text);
 	}

@@ -15,7 +15,7 @@ import {
 	CREATE_REVIEW,
 	MY_REVIEWS,
 } from '../../../apollo/user/triplink';
-import { ADMIN_BOOKINGS, ADMIN_REFUND, ADMIN_EXPIRE } from '../../../apollo/admin/triplink';
+import { ADMIN_BOOKINGS, ADMIN_REFUND, ADMIN_DECLINE_REFUND, ADMIN_EXPIRE } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
 import { Booking, BookingStatus, PaymentStatus, Tour, TourStatus, totalOf } from '../../types/triplink';
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
@@ -149,6 +149,7 @@ function BookingRow({
 	const [reject] = useMutation(REJECT_BOOKING);
 	const [complete] = useMutation(COMPLETE_BOOKING);
 	const [refund] = useMutation(ADMIN_REFUND);
+	const [declineRefund] = useMutation(ADMIN_DECLINE_REFUND);
 	const [expire] = useMutation(ADMIN_EXPIRE);
 	const [createReview] = useMutation(CREATE_REVIEW);
 	const acts = bookingActions(booking, member.memberType);
@@ -299,6 +300,12 @@ function BookingRow({
 							{t('Refund:')} {reasonText(booking.refundReason)}
 						</Typography>
 					)}
+					{/* A refund that follows later replaces the declined decision. */}
+					{booking.refundDeclineReason && booking.paymentStatus !== 'REFUNDED' && (
+						<Typography>
+							{t('Refund declined:')} {booking.refundDeclineReason}
+						</Typography>
+					)}
 					{acts.refundPending && (
 						<Alert severity="warning">{t('The tour was cancelled. An admin decides about the refund.')}</Alert>
 					)}
@@ -414,6 +421,24 @@ function BookingRow({
 								}
 							>
 								{t('Simulate refund')}
+							</Button>
+						)}
+						{acts.declineRefund && (
+							<Button
+								disabled={action.busy || !reasonValid}
+								onClick={() =>
+									void action.ask(
+										t('Decline the refund for this booking? The booking will be completed and stay paid.'),
+										async () => {
+											await declineRefund({
+												variables: { input: { bookingId: booking._id, declineReason: reason.trim() } },
+											});
+											await finish();
+										},
+									)
+								}
+							>
+								{t('Decline refund')}
 							</Button>
 						)}
 					</Stack>

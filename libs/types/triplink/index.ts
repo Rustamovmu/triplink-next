@@ -163,6 +163,8 @@ export interface Booking {
 	refundReference: string | null;
 	refundReason: string | null;
 	refundedAt: string | null;
+	refundDeclineReason: string | null;
+	refundDeclinedAt: string | null;
 	cancellationReason: string | null;
 	cancelledAt: string | null;
 	rejectionReason: string | null;

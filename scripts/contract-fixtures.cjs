@@ -57,6 +57,7 @@ module.exports = [
 		{ bookingId: id, cancellationReason: 'Synthetic cancellation' },
 	],
 	['booking/booking.input', 'BookingRefundInput', { bookingId: id, refundReason: 'Synthetic refund' }],
+	['booking/booking.input', 'BookingRefundDeclineInput', { bookingId: id, declineReason: 'Synthetic decision' }],
 	['follow/follow.input', 'FollowInquiry', { page: 1, limit: 12, search: { memberId: id } }],
 ];
 

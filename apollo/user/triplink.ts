@@ -257,6 +257,8 @@ export const MY_BOOKINGS: TypedDocumentNode<
 				refundReference
 				refundReason
 				refundedAt
+				refundDeclineReason
+				refundDeclinedAt
 				cancellationReason
 				cancelledAt
 				rejectionReason
@@ -404,6 +406,8 @@ export const AGENT_BOOKINGS: TypedDocumentNode<
 				refundReference
 				refundReason
 				refundedAt
+				refundDeclineReason
+				refundDeclinedAt
 				cancellationReason
 				cancelledAt
 				rejectionReason
@@ -1849,6 +1853,8 @@ export const PAY_BOOKING: TypedDocumentNode<Result<Booking>, { bookingId: string
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -1988,6 +1994,8 @@ export const CONFIRM_BOOKING: TypedDocumentNode<Result<Booking>, { bookingId: st
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -2127,6 +2135,8 @@ export const COMPLETE_BOOKING: TypedDocumentNode<Result<Booking>, { bookingId: s
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -2533,6 +2543,8 @@ export const CREATE_BOOKING: TypedDocumentNode<Result<Booking>, { input: Booking
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -2675,6 +2687,8 @@ export const CANCEL_BOOKING: TypedDocumentNode<
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -2817,6 +2831,8 @@ export const REJECT_BOOKING: TypedDocumentNode<
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason

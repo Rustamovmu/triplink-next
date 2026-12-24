@@ -116,6 +116,28 @@ test('admin refunds preserve distinct future, departed, and completed eligibilit
 	);
 	assert.equal(bookingActions({ ...departed, paymentStatus: 'UNPAID' }, 'ADMIN', now).expire, true);
 });
+test('an admin can decline a refund only when a paid trip has ended on a cancelled tour', () => {
+	const open = {
+		...booking,
+		bookingStatus: 'CONFIRMED',
+		paymentStatus: 'PAID',
+		selectedDate: '2026-01-01T00:00:00Z',
+		selectedEndDate: '2026-01-02T00:00:00Z',
+	};
+	const shown = (values = {}, tourStatus = 'CANCELLED', role = 'ADMIN') =>
+		bookingActions({ ...open, ...values, tourData: { ...tour, tourStatus } }, role, now).declineRefund;
+	assert.equal(shown(), true);
+	for (const role of ['USER', 'AGENT']) assert.equal(shown({}, 'CANCELLED', role), false, role);
+	for (const tourStatus of ['DRAFT', 'PENDING', 'ACTIVE', 'SOLD_OUT', 'COMPLETED'])
+		assert.equal(shown({}, tourStatus), false, tourStatus);
+	for (const bookingStatus of ['PENDING', 'REJECTED', 'CANCELLED', 'COMPLETED'])
+		assert.equal(shown({ bookingStatus }), false, bookingStatus);
+	for (const paymentStatus of ['UNPAID', 'REFUNDED']) assert.equal(shown({ paymentStatus }), false, paymentStatus);
+	assert.equal(shown({ selectedEndDate: new Date(now + 1).toISOString() }), false, 'the trip has not ended');
+	assert.equal(shown({ selectedEndDate: new Date(now).toISOString() }), true, 'the trip has just ended');
+	assert.equal(shown({ selectedEndDate: null, tourDateId: 'moved' }), false, 'the end is unknown');
+	assert.equal(bookingActions({ ...open, tourData: null }, 'ADMIN', now).declineRefund, false);
+});
 test('return paths prevent external and malformed redirects', () => {
 	for (const value of ['https://example.com', '//example.com', '/\\example.com', '/\nexample.com', ['/tour'], null])
 		assert.equal(safeReturnUrl(value), '/');

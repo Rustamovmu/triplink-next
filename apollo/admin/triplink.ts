@@ -152,6 +152,8 @@ export const ADMIN_BOOKINGS: TypedDocumentNode<
 				refundReference
 				refundReason
 				refundedAt
+				refundDeclineReason
+				refundDeclinedAt
 				cancellationReason
 				cancelledAt
 				rejectionReason
@@ -622,6 +624,152 @@ export const ADMIN_REFUND: TypedDocumentNode<
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
+			cancellationReason
+			cancelledAt
+			rejectionReason
+			rejectedAt
+			completedAt
+			createdAt
+			updatedAt
+			tourData {
+				_id
+				tourTitle
+				tourSlug
+				tourDescription
+				tourDestination
+				tourCountry
+				tourCity
+				tourImages
+				tourPrice
+				tourDiscountPrice
+				tourDurationDays
+				tourAvailableDates {
+					_id
+					startDate
+					endDate
+					availableSeats
+				}
+				tourAvailableSeats
+				tourMaxGroupSize
+				tourCategory
+				tourDifficulty
+				tourLanguages
+				tourTransportation
+				tourAccommodation
+				tourMeals
+				tourItinerary {
+					day
+					title
+					description
+				}
+				tourIncludedServices
+				tourExcludedServices
+				tourAverageRating
+				tourReviewCount
+				tourBookingCount
+				tourViewCount
+				tourFavoriteCount
+				tourStatus
+				tourFeatured
+				agentId
+				deletedAt
+				createdAt
+				updatedAt
+				agentData {
+					_id
+					memberType
+					memberStatus
+					memberNick
+					memberFullname
+					memberImage
+					memberCountry
+					memberDesc
+					memberFavoriteDestinations
+					memberTours
+					memberReviews
+					memberFollowers
+					memberFollowings
+					memberLikes
+					memberViews
+					memberComments
+					createdAt
+					updatedAt
+					isFollowing
+				}
+			}
+			agentData {
+				_id
+				memberType
+				memberStatus
+				memberNick
+				memberFullname
+				memberImage
+				memberCountry
+				memberDesc
+				memberFavoriteDestinations
+				memberTours
+				memberReviews
+				memberFollowers
+				memberFollowings
+				memberLikes
+				memberViews
+				memberComments
+				createdAt
+				updatedAt
+				isFollowing
+			}
+			userData {
+				_id
+				memberType
+				memberStatus
+				memberNick
+				memberFullname
+				memberImage
+				memberCountry
+				memberDesc
+				memberFavoriteDestinations
+				memberTours
+				memberReviews
+				memberFollowers
+				memberFollowings
+				memberLikes
+				memberViews
+				memberComments
+				createdAt
+				updatedAt
+				isFollowing
+			}
+		}
+	}
+`;
+export const ADMIN_DECLINE_REFUND: TypedDocumentNode<
+	Result<Booking>,
+	{ input: { bookingId: string; declineReason: string } }
+> = gql`
+	mutation ADMIN_DECLINE_REFUND($input: BookingRefundDeclineInput!) {
+		result: declineRefundByAdmin(input: $input) {
+			_id
+			bookingCode
+			userId
+			tourId
+			agentId
+			tourDateId
+			selectedDate
+			selectedEndDate
+			numberOfPeople
+			unitPrice
+			totalPrice
+			bookingStatus
+			paymentStatus
+			paymentReference
+			paidAt
+			refundReference
+			refundReason
+			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason
@@ -972,6 +1120,8 @@ export const ADMIN_EXPIRE: TypedDocumentNode<Result<Booking>, { bookingId: strin
 			refundReference
 			refundReason
 			refundedAt
+			refundDeclineReason
+			refundDeclinedAt
 			cancellationReason
 			cancelledAt
 			rejectionReason

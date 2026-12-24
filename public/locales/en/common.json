@@ -1069,5 +1069,8 @@
 	"The tour was cancelled.": "The tour was cancelled.",
 	"Expired unpaid booking after departure.": "Expired unpaid booking after departure.",
 	"Tour status": "Tour status",
-	"Show open refund decisions": "Show open refund decisions"
+	"Show open refund decisions": "Show open refund decisions",
+	"Decline refund": "Decline refund",
+	"Refund declined:": "Refund declined:",
+	"Decline the refund for this booking? The booking will be completed and stay paid.": "Decline the refund for this booking? The booking will be completed and stay paid."
 }
