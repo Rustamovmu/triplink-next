@@ -19,12 +19,12 @@ test('the admin menu shows the number of open refund decisions only at the booki
 	environment(async ({ state, page, until }) => {
 		state.count = total(3);
 		await page.show('ADMIN', 'AdminMenuList');
-		await until(() => items()[2].textContent.includes('3'), 'the number');
+		await until(() => items()[3].textContent.includes('3'), 'the number');
 		assert.deepEqual(
 			items().filter((item) => /\d/.test(item.textContent)),
-			[items()[2]],
+			[items()[3]],
 		);
-		const [seen, spoken] = items()[2].querySelectorAll('.open-decisions, .open-decisions + *');
+		const [seen, spoken] = items()[3].querySelectorAll('.open-decisions, .open-decisions + *');
 		assert.equal(seen.textContent, '3');
 		assert.equal(seen.getAttribute('aria-hidden'), 'true', 'a screen reader does not read the number twice');
 		assert.equal(spoken.textContent, 'Open refund decisions: 3');
@@ -50,9 +50,22 @@ for (const [name, count] of [
 			assert.equal(state.loaded.length, 1);
 			assert.deepEqual(
 				items().map((item) => item.textContent),
-				['Members', 'Tours', 'Bookings', 'Reviews', 'Community', 'Help Center: FAQs', 'Help Center: Notices'],
+				['Dashboard', 'Members', 'Tours', 'Bookings', 'Reviews', 'Community']
+					.concat('Help Center: FAQs')
+					.concat('Help Center: Notices'),
 			);
 		}));
+test('the admin menu starts with the dashboard and every entry opens its own page', () =>
+	environment(async ({ state, page }) => {
+		state.count = total(0);
+		await page.show('ADMIN', 'AdminMenuList');
+		assert.deepEqual(
+			[...document.querySelectorAll('a')].map((link) => link.getAttribute('href')),
+			['', '/users', '/tours', '/bookings', '/reviews', '/community', '/cs/faq', '/cs/notice'].map(
+				(path) => `/_admin${path}`,
+			),
+		);
+	}));
 test('the text for screen readers exists in every language', () => {
 	const key = 'Open refund decisions: {{count}}';
 	const [english, ...others] = ['en', 'kr', 'uz'].map((locale) =>

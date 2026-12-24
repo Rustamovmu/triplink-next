@@ -530,14 +530,15 @@ function StatusFilter<T extends string>({
 		</TextField>
 	);
 }
-export function BookingsPanel({ admin = false }: { admin?: boolean }) {
+// decisions: an admin starts with the bookings that wait for a refund decision.
+export function BookingsPanel({ admin = false, decisions: waiting = false }: { admin?: boolean; decisions?: boolean }) {
 	const { t } = useTranslation('common');
 
 	const member = useReactiveVar(memberVar);
 	const [page, setPage] = useState(1);
-	const [status, setStatus] = useState<BookingStatus | ''>('');
-	const [payment, setPayment] = useState<PaymentStatus | ''>('');
-	const [tourStatus, setTourStatus] = useState<TourStatus | ''>('');
+	const [status, setStatus] = useState<BookingStatus | ''>(waiting ? openDecisions.bookingStatus : '');
+	const [payment, setPayment] = useState<PaymentStatus | ''>(waiting ? openDecisions.paymentStatus : '');
+	const [tourStatus, setTourStatus] = useState<TourStatus | ''>(waiting ? openDecisions.tourStatus : '');
 	function show(booking: BookingStatus | '', paid: PaymentStatus | '', tour: TourStatus | '') {
 		setStatus(booking);
 		setPayment(paid);

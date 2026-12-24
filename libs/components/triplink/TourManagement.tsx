@@ -470,11 +470,17 @@ function TourReview({ tour, onBack, children }: { tour: Tour; onBack: () => void
 		</div>
 	);
 }
-export function OwnedTours({ admin = false }: { admin?: boolean }) {
+export function OwnedTours({
+	admin = false,
+	initialStatus = '',
+}: {
+	admin?: boolean;
+	initialStatus?: TourStatus | '';
+}) {
 	const { t } = useTranslation('common');
 
 	const [page, setPage] = useState(1);
-	const [status, setStatus] = useState<TourStatus | ''>('');
+	const [status, setStatus] = useState(initialStatus);
 	const [editing, setEditing] = useState<Tour | null>(null);
 	const [viewing, setViewing] = useState('');
 	const [ownerUpdate] = useMutation(UPDATE_TOUR);

@@ -1073,5 +1073,15 @@
 	"Decline refund": "환불 거절",
 	"Refund declined:": "환불 거절 사유:",
 	"Decline the refund for this booking? The booking will be completed and stay paid.": "이 예약의 환불을 거절하시겠습니까? 예약은 완료로 처리되고 결제 완료 상태로 유지됩니다.",
-	"Open refund decisions: {{count}}": "대기 중인 환불 결정: {{count}}건"
+	"Open refund decisions: {{count}}": "대기 중인 환불 결정: {{count}}건",
+	"Dashboard": "대시보드",
+	"Needs a decision": "결정이 필요한 항목",
+	"Tours waiting for approval": "승인 대기 중인 투어",
+	"Open refund decisions": "대기 중인 환불 결정",
+	"This number could not be loaded. Use \"Refresh\" to try again.": "이 숫자를 불러오지 못했습니다. ‘새로 고침’을 눌러 다시 시도해 주세요.",
+	"Totals": "전체 현황",
+	"Travelers: {{users}} · Agents: {{agents}}": "여행자: {{users}}명 · 여행사: {{agents}}곳",
+	"Visible to everyone: {{number}}": "공개 중: {{number}}개",
+	"Without refunded bookings": "환불된 예약 제외",
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "결제는 모의 처리됩니다. 이 금액은 여행자가 결제한 금액이며 플랫폼 수익이 아닙니다."
 }

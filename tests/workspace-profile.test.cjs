@@ -141,7 +141,7 @@ test('workspace preserves role destinations and grouped profile forms retain upd
 		current = { ...current, memberType: 'ADMIN' };
 		category = 'myProfile';
 		await render(Workspace);
-		assert.ok(document.querySelector('a[href="/_admin/users"]'));
+		assert.ok(document.querySelector('a[href="/_admin"]'));
 		assert.equal(document.querySelector('a[href="/mypage?category=myFavorites"]'), null);
 		category = 'myBookings';
 		await render(Workspace);

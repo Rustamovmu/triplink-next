@@ -87,7 +87,7 @@ function WorkspaceContent() {
 								{t(label)}
 							</Link>
 						))}
-						{member.memberType === 'ADMIN' && <Link href="/_admin/users">{t('Admin management')}</Link>}
+						{member.memberType === 'ADMIN' && <Link href="/_admin">{t('Admin management')}</Link>}
 					</nav>
 				</aside>
 				<section className="triplink-workspace__content" aria-labelledby="workspace-section-title">

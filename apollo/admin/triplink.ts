@@ -14,6 +14,7 @@ import {
 	PageResult,
 	Role,
 	MemberStatus,
+	Statistics,
 } from '../../libs/types/triplink';
 export type Result<T> = { result: T };
 export const ADMIN_MEMBERS: TypedDocumentNode<
@@ -612,6 +613,21 @@ export const ADMIN_OPEN_DECISIONS: TypedDocumentNode<
 			metaCounter {
 				total
 			}
+		}
+	}
+`;
+export const ADMIN_STATISTICS: TypedDocumentNode<Result<Statistics>, Record<string, never>> = gql`
+	query ADMIN_STATISTICS {
+		result: getStatisticsByAdmin {
+			memberCount
+			userCount
+			agentCount
+			tourCount
+			publicTourCount
+			pendingTourCount
+			bookingCount
+			paidAmount
+			refundedAmount
 		}
 	}
 `;

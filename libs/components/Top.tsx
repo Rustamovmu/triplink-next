@@ -69,7 +69,7 @@ export default function Top() {
 		);
 	if (member?.memberType === 'ADMIN')
 		shortcuts.push(
-			['/_admin/users', 'Admin management'],
+			['/_admin', 'Admin management'],
 			['/mypage?category=myArticles', 'My articles'],
 			['/mypage?category=writeArticle', 'Write article'],
 		);

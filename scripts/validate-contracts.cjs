@@ -4,7 +4,12 @@ const root = process.env.TRIPLINK_BACKEND_ROOT || path.resolve(frontend, '../tri
 require(root + '/node_modules/ts-node').register({
 	transpileOnly: true,
 	project: root + '/tsconfig.json',
-	compilerOptions: { module: 'CommonJS', moduleResolution: 'node', resolvePackageJsonExports: false },
+	compilerOptions: {
+		module: 'CommonJS',
+		moduleResolution: 'node',
+		resolvePackageJsonExports: false,
+		ignoreDeprecations: '6.0',
+	},
 });
 require(root + '/node_modules/reflect-metadata');
 const { NestFactory } = require(root + '/node_modules/@nestjs/core');
@@ -14,7 +19,18 @@ const { parse, validate, coerceInputValue } = require(root + '/node_modules/grap
 (async () => {
 	const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, { logger: false });
 	try {
-		const names = ['member', 'tour', 'booking', 'review', 'follow', 'board-article', 'comment', 'help-center', 'ai'];
+		const names = [
+			'member',
+			'tour',
+			'booking',
+			'review',
+			'follow',
+			'board-article',
+			'comment',
+			'help-center',
+			'ai',
+			'statistics',
+		];
 		const resolvers = names.map(
 			(n) => Object.values(require(root + '/apps/trip-link/src/components/' + n + '/' + n + '.resolver.ts'))[0],
 		);

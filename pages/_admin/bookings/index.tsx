@@ -4,16 +4,20 @@ export const getStaticProps = async ({ locale }: { locale: string }) => ({
 	props: { ...(await serverSideTranslations(locale, ['common'])) },
 });
 import React from 'react';
+import { useRouter } from 'next/router';
 import withAdminLayout from '../../../libs/components/layout/LayoutAdmin';
 import { Access } from '../../../libs/components/triplink/Session';
 import { Frame } from '../../../libs/components/triplink/Common';
 import { BookingsPanel } from '../../../libs/components/triplink/Bookings';
 function Page() {
 	const { t } = useTranslation('common');
+	const router = useRouter();
+	const decisions = router.query.decisions === 'open';
 	return (
 		<Access roles={['ADMIN']}>
 			<Frame title={t('Bookings')}>
-				<BookingsPanel admin />
+				{/* The dashboard links to the open refund decisions. A new address starts the list again. */}
+				{router.isReady && <BookingsPanel key={String(decisions)} admin decisions={decisions} />}
 			</Frame>
 		</Access>
 	);

@@ -322,3 +322,15 @@ export interface HelpInquiry<S = HelpSearch> {
 	limit: number;
 	search: S;
 }
+// Totals of the platform, only for admins.
+export interface Statistics {
+	memberCount: number;
+	userCount: number;
+	agentCount: number;
+	tourCount: number;
+	publicTourCount: number;
+	pendingTourCount: number;
+	bookingCount: number;
+	paidAmount: number;
+	refundedAmount: number;
+}

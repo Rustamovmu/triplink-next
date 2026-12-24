@@ -1073,5 +1073,15 @@
 	"Decline refund": "Decline refund",
 	"Refund declined:": "Refund declined:",
 	"Decline the refund for this booking? The booking will be completed and stay paid.": "Decline the refund for this booking? The booking will be completed and stay paid.",
-	"Open refund decisions: {{count}}": "Open refund decisions: {{count}}"
+	"Open refund decisions: {{count}}": "Open refund decisions: {{count}}",
+	"Dashboard": "Dashboard",
+	"Needs a decision": "Needs a decision",
+	"Tours waiting for approval": "Tours waiting for approval",
+	"Open refund decisions": "Open refund decisions",
+	"This number could not be loaded. Use \"Refresh\" to try again.": "This number could not be loaded. Use \"Refresh\" to try again.",
+	"Totals": "Totals",
+	"Travelers: {{users}} · Agents: {{agents}}": "Travelers: {{users}} · Agents: {{agents}}",
+	"Visible to everyone: {{number}}": "Visible to everyone: {{number}}",
+	"Without refunded bookings": "Without refunded bookings",
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "Payments are simulated. These amounts are what travelers paid, not income of the platform."
 }

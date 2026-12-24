@@ -4,6 +4,7 @@ import { useQuery } from '@apollo/client';
 import { Box, List, ListItemButton, ListItemText, ListItemIcon } from '@mui/material';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
+import DashboardOutlined from '@mui/icons-material/DashboardOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutline';
 import ExploreOutlined from '@mui/icons-material/ExploreOutlined';
 import EventNoteOutlined from '@mui/icons-material/EventNoteOutlined';
@@ -14,6 +15,7 @@ import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import { ADMIN_OPEN_DECISIONS, openDecisions } from '../../../apollo/admin/triplink';
 import { totalOf } from '../../types/triplink';
 const icons = [
+	DashboardOutlined,
 	PeopleOutline,
 	ExploreOutlined,
 	EventNoteOutlined,
@@ -34,24 +36,25 @@ export default function AdminMenuList({ onNavigate }: { onNavigate?: () => void 
 	return (
 		<List className="admin-menu" component="nav" aria-label={t('Administration')}>
 			{[
-				['users', 'Members'],
-				['tours', 'Tours'],
-				['bookings', 'Bookings'],
-				['reviews', 'Reviews'],
-				['community', 'Community'],
-				['cs/faq', 'Help Center: FAQs'],
-				['cs/notice', 'Help Center: Notices'],
+				['', 'Dashboard'],
+				['/users', 'Members'],
+				['/tours', 'Tours'],
+				['/bookings', 'Bookings'],
+				['/reviews', 'Reviews'],
+				['/community', 'Community'],
+				['/cs/faq', 'Help Center: FAQs'],
+				['/cs/notice', 'Help Center: Notices'],
 			].map(([path, title], index) => (
-				<Link href={`/_admin/${path}`} key={path} passHref legacyBehavior>
+				<Link href={`/_admin${path}`} key={path} passHref legacyBehavior>
 					<ListItemButton
 						component="a"
 						onClick={onNavigate}
-						aria-current={router.pathname === `/_admin/${path}` ? 'page' : undefined}
-						selected={router.pathname === `/_admin/${path}`}
+						aria-current={router.pathname === `/_admin${path}` ? 'page' : undefined}
+						selected={router.pathname === `/_admin${path}`}
 					>
 						<ListItemIcon>{React.createElement(icons[index])}</ListItemIcon>
 						<ListItemText primary={t(title)} />
-						{path === 'bookings' && decisions > 0 && (
+						{path === '/bookings' && decisions > 0 && (
 							<>
 								<Box
 									component="span"

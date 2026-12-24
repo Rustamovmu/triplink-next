@@ -1089,5 +1089,15 @@
 	"Decline refund": "Pulni qaytarishni rad etish",
 	"Refund declined:": "Pulni qaytarish rad etildi:",
 	"Decline the refund for this booking? The booking will be completed and stay paid.": "Ushbu band qilish uchun pulni qaytarish rad etilsinmi? Band qilish yakunlanadi va to‘langan holatda qoladi.",
-	"Open refund decisions: {{count}}": "Kutilayotgan pul qaytarish qarorlari: {{count}}"
+	"Open refund decisions: {{count}}": "Kutilayotgan pul qaytarish qarorlari: {{count}}",
+	"Dashboard": "Boshqaruv paneli",
+	"Needs a decision": "Qaror kutilmoqda",
+	"Tours waiting for approval": "Tasdiqlanishini kutayotgan sayohatlar",
+	"Open refund decisions": "Kutilayotgan pul qaytarish qarorlari",
+	"This number could not be loaded. Use \"Refresh\" to try again.": "Bu son yuklanmadi. Qayta urinish uchun “Yangilash” tugmasini bosing.",
+	"Totals": "Umumiy ko‘rsatkichlar",
+	"Travelers: {{users}} · Agents: {{agents}}": "Sayohatchilar: {{users}} · Sayohat agentlari: {{agents}}",
+	"Visible to everyone: {{number}}": "Hammaga ko‘rinadigan: {{number}}",
+	"Without refunded bookings": "Puli qaytarilgan band qilishlarsiz",
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "To‘lovlar sinov tariqasida bajariladi. Bu summalar sayohatchilar to‘lagan pul bo‘lib, platforma daromadi emas."
 }

@@ -105,9 +105,18 @@ const messagePage =
 			},
 			'next/dynamic': { __esModule: true, default: () => Editor },
 			'next/image': { __esModule: true, default: () => null },
-			'next/link': { __esModule: true, default: ({ children }) => h('a', null, children) },
+			'next/link': {
+				__esModule: true,
+				default: ({ children, href, className }) =>
+					h('a', { className, href: typeof href === 'string' ? href : undefined }, children),
+			},
 			'next/router': {
-				useRouter: () => ({ locale: 'en', isReady: true, query: state.address ?? {}, pathname: state.pathname }),
+				useRouter: () => ({
+					locale: 'en',
+					isReady: !state.starting,
+					query: state.address ?? {},
+					pathname: state.pathname,
+				}),
 			},
 			'@mui/material': {
 				...Object.fromEntries(
@@ -150,7 +159,7 @@ const messagePage =
 			'../../../apollo/admin/triplink': documents,
 			'../../types/triplink': load('libs/types/triplink/index.ts'),
 			'../../triplink/rules': load('libs/triplink/rules.ts'),
-			'../../triplink/locale': { formatCurrency: String },
+			'../../triplink/locale': load('libs/triplink/locale.ts'),
 			'../../triplink/errors': load('libs/triplink/errors.ts'),
 			'../../uploads': {},
 			// The real function loads the member again, so the page gets a new object.
@@ -173,10 +182,15 @@ const messagePage =
 		shared['../../../types/triplink'] = shared['../../types/triplink'];
 		shared['../../triplink/Common'] = shared['../triplink/Common'] = shared['./Common'];
 		shared['../../cs/Faq'] = load('libs/components/cs/Faq.tsx', shared);
+		// The admin pages. Their layout only adds the menu and the check of the role.
+		shared['next-i18next/serverSideTranslations'] = {};
+		shared['../../../libs/components/layout/LayoutAdmin'] = { __esModule: true, default: (Component) => Component };
+		shared['../../../libs/components/triplink/Session'] = { Access: ({ children }) => children };
+		shared['../../../libs/components/triplink/Common'] = shared['./Common'];
 		const components = {};
 		for (const file of files) {
 			const { default: main, ...named } = load(`libs/components/triplink/${file}.tsx`, shared);
-			shared[`./${file}`] = named;
+			shared[`./${file}`] = shared[`../../../libs/components/triplink/${file}`] = named;
 			Object.assign(components, named, main && { [main.name]: main });
 		}
 		const root = createRoot(document.getElementById('root'));

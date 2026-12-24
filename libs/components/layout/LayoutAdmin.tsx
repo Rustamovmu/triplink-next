@@ -37,7 +37,7 @@ export default function withAdminLayout(Component: ComponentType) {
 							<Button color="inherit" sx={{ display: { md: 'none' } }} onClick={() => setOpen(!open)}>
 								{t('Menu')}
 							</Button>
-							<Link href="/_admin/users" passHref legacyBehavior>
+							<Link href="/_admin" passHref legacyBehavior>
 								<a className="admin-brand">
 									TripLink<span>{t('Admin workspace')}</span>
 								</a>

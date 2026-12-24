@@ -3467,6 +3467,26 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
  .admin-member-pagination { padding: 20px 16px; }
 }
 
+// The dashboard: what waits for a decision, and below it the totals of the platform.
+.admin-dashboard {
+ h1 { margin: 0; }
+ h2 { font-size: 18px; font-weight: 600; margin: 0 0 14px; }
+ &__decisions, &__totals { display: grid; gap: 16px; margin: 0 0 36px; }
+ &__decisions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+ &__totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: 16px; }
+ &__decisions a, &__totals > div { padding: 20px 22px; background: #fff; border: 1px solid #dce6ea; border-radius: 12px; }
+ &__decisions a { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 16px; color: #203f49; text-decoration: none; white-space: normal; }
+ &__decisions a:hover { border-color: #6faba2; }
+ &__decisions strong { font-size: 32px; font-weight: 600; line-height: 1.2; }
+ &__decisions .is-waiting strong { color: #9a4a12; }
+ &__decisions span { font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+ &__decisions small { grid-column: 1 / -1; margin-top: 8px; font-size: 13px; color: #536d78; }
+ &__totals dt { font-size: 14px; color: #536d78; }
+ &__totals dd { margin: 6px 0 0; font-size: 28px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+ &__totals &__detail { font-size: 13px; font-weight: 400; color: #536d78; }
+ &__note { margin: 0; font-size: 13px; line-height: 1.6; color: #536d78; }
+}
+
 .admin-editor-footer { display: flex; justify-content: flex-end; gap: 12px; }
 
 
