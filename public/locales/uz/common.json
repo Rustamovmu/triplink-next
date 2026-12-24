@@ -1079,5 +1079,9 @@
 	"{{count}} people online_few": "{{count}} kishi onlayn",
 	"{{count}} people online_many": "{{count}} kishi onlayn",
 	"Check {{filter}}. Enter valid values and keep the minimum before the maximum.": "«{{filter}}» filtrini tekshiring. To‘g‘ri qiymatlarni kiriting; eng kam qiymat eng katta qiymatdan oshmasin.",
-	"Choose a start date, an end date, or both. Entire days are included.": "Boshlanish sanasi, tugash sanasi yoki ikkalasini tanlang. Kunlar to‘liq hisobga olinadi."
+	"Choose a start date, an end date, or both. Entire days are included.": "Boshlanish sanasi, tugash sanasi yoki ikkalasini tanlang. Kunlar to‘liq hisobga olinadi.",
+	"The tour was cancelled. An admin decides about the refund.": "Sayohat bekor qilindi. Pulni qaytarish haqida administrator qaror qiladi.",
+	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "Ushbu sayohat bekor qilinsinmi? Buni ortga qaytarib bo‘lmaydi. To‘lanmagan band qilishlar bekor qilinadi, to‘langanlarining puli esa safar allaqachon boshlangan bo‘lmasa qaytariladi.",
+	"The tour was cancelled.": "Sayohat bekor qilindi.",
+	"Expired unpaid booking after departure.": "Jo‘nash sanasi o‘tgani uchun to‘lanmagan band qilish muddati tugadi."
 }

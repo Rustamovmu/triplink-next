@@ -95,7 +95,10 @@ const messagePage =
 				useTranslation: () => ({
 					// English keys are their own text. A text without a translation is replaced, as on the real page.
 					t: (key, values = {}) =>
-						(key in english ? key : values.defaultValue ?? key).replace(/{{(\w+)}}/g, (_, name) => values[name] ?? ''),
+						(state.translate ?? ((text) => text))(key in english ? key : values.defaultValue ?? key).replace(
+							/{{(\w+)}}/g,
+							(_, name) => values[name] ?? '',
+						),
 					i18n: { language: 'en' },
 				}),
 			},

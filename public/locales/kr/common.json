@@ -1063,5 +1063,9 @@
 	"Home article comment count_other": "{{count}} 댓글",
 	"Community like count_one": "{{count}} 좋아요",
 	"Check {{filter}}. Enter valid values and keep the minimum before the maximum.": "{{filter}}을(를) 확인하세요. 올바른 값을 입력하고 최솟값이 최댓값보다 크지 않도록 하세요.",
-	"Choose a start date, an end date, or both. Entire days are included.": "시작일, 종료일 또는 둘 다 선택하세요. 선택한 날짜 전체가 포함됩니다."
+	"Choose a start date, an end date, or both. Entire days are included.": "시작일, 종료일 또는 둘 다 선택하세요. 선택한 날짜 전체가 포함됩니다.",
+	"The tour was cancelled. An admin decides about the refund.": "투어가 취소되었습니다. 환불 여부는 관리자가 결정합니다.",
+	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "이 투어를 취소하시겠습니까? 되돌릴 수 없습니다. 결제되지 않은 예약은 취소되고, 결제된 예약은 여행이 이미 시작된 경우를 제외하고 환불됩니다.",
+	"The tour was cancelled.": "투어가 취소되었습니다.",
+	"Expired unpaid booking after departure.": "출발일이 지나 결제되지 않은 예약이 만료되었습니다."
 }

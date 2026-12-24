@@ -89,7 +89,7 @@ const actions = [
 	[
 		'ADMIN',
 		'Simulate refund',
-		{ bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', tourData: cancelled },
+		{ bookingStatus: 'CONFIRMED', paymentStatus: 'PAID' },
 		{ paymentStatus: 'REFUNDED' },
 		'Reason (3–500 characters)',
 	],
@@ -297,7 +297,7 @@ test('"Cancel" in a question sends nothing and shows no message', () =>
 		await page.show('USER', 'BookingsPanel');
 		await cancel('Simulate payment');
 
-		state.rows = [booking('TL-1', { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', tourData: cancelled })];
+		state.rows = [booking('TL-1', { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID' })];
 		await page.show('ADMIN', 'BookingsPanel', { admin: true });
 		await page.settle();
 		await page.choose('Reason (3–500 characters)', 'A good reason');
@@ -530,3 +530,57 @@ test('booking statuses have readable English names', () => {
 	for (const status of ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED', 'UNPAID', 'PAID', 'REFUNDED'])
 		assert.equal(english[status], status[0] + status.slice(1).toLowerCase());
 });
+
+const tourCancelled = 'The tour was cancelled.';
+const expired = 'Expired unpaid booking after departure.';
+const adminDecides = 'The tour was cancelled. An admin decides about the refund.';
+const cancelQuestion =
+	'Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.';
+test('a cancelled tour is explained on its bookings', () =>
+	environment(async ({ state, page }) => {
+		const paid = { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', ...past };
+		state.rows = [
+			booking('TL-TOUR', { bookingStatus: 'CANCELLED', cancellationReason: tourCancelled }),
+			booking('TL-LATE', { bookingStatus: 'CANCELLED', cancellationReason: expired }),
+			booking('TL-BACK', { bookingStatus: 'CANCELLED', paymentStatus: 'REFUNDED', refundReason: tourCancelled }),
+			booking('TL-OWN', { bookingStatus: 'CANCELLED', cancellationReason: 'Cancel' }),
+			booking('TL-PAID', { ...paid, tourData: cancelled }),
+			booking('TL-OPEN', paid),
+		];
+		// Marks every text that goes through the translation.
+		state.translate = (text) => `<${text}>`;
+		for (const type of ['USER', 'AGENT', 'ADMIN']) {
+			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN' });
+			await page.settle();
+			const has = (code, text) => page.card(code).textContent.includes(text);
+			assert.ok(has('TL-TOUR', `<Cancellation:> <${tourCancelled}>`));
+			assert.ok(has('TL-LATE', `<Cancellation:> <${expired}>`));
+			assert.ok(has('TL-BACK', `<Refund:> <${tourCancelled}>`));
+			assert.ok(has('TL-OWN', '<Cancellation:> Cancel'), 'the own words of a member are not translated');
+			for (const { _id } of state.rows) assert.equal(has(_id, adminDecides), _id === 'TL-PAID', `${type} ${_id}`);
+		}
+	}));
+test('the texts about cancelled tours exist in every language', () => {
+	const [english, ...others] = ['en', 'kr', 'uz'].map((locale) =>
+		JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8')),
+	);
+	for (const text of [tourCancelled, expired, adminDecides, cancelQuestion]) {
+		assert.equal(english[text], text);
+		for (const words of others) assert.ok(words[text] && words[text] !== text, text);
+	}
+});
+for (const [type, label] of [
+	['AGENT', 'Cancel tour'],
+	['ADMIN', 'CANCELLED'],
+])
+	test(`${type} reads what happens to the bookings before a tour is cancelled`, () =>
+		environment(async ({ state, page }) => {
+			state.rows = [ownedTour('First')];
+			const asked = [];
+			window.confirm = (question) => asked.push(question) && false;
+			await page.show(type, 'OwnedTours', { admin: type === 'ADMIN' });
+			page.button(label).click();
+			await page.settle();
+			assert.deepEqual(asked, [cancelQuestion]);
+			assert.equal(state.requests.length, 0);
+		}));

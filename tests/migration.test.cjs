@@ -64,6 +64,18 @@ test('a traveler sees that the departure is gone only while the booking is open 
 		assert.equal(shown({ bookingStatus }), false, bookingStatus);
 	for (const role of ['AGENT', 'ADMIN']) assert.equal(shown({}, role), false, role);
 });
+test('a paid booking that stays open on a cancelled tour says that an admin decides', () => {
+	const paid = { ...booking, bookingStatus: 'CONFIRMED', paymentStatus: 'PAID' };
+	const shown = (values = {}, tourStatus = 'CANCELLED', role = 'USER') =>
+		bookingActions({ ...paid, ...values, tourData: { ...tour, tourStatus } }, role, now).refundPending;
+	for (const role of ['USER', 'AGENT', 'ADMIN']) assert.equal(shown({}, 'CANCELLED', role), true, role);
+	for (const tourStatus of ['DRAFT', 'PENDING', 'ACTIVE', 'SOLD_OUT', 'COMPLETED'])
+		assert.equal(shown({}, tourStatus), false, tourStatus);
+	for (const bookingStatus of ['PENDING', 'REJECTED', 'CANCELLED', 'COMPLETED'])
+		assert.equal(shown({ bookingStatus }), false, bookingStatus);
+	for (const paymentStatus of ['UNPAID', 'REFUNDED']) assert.equal(shown({ paymentStatus }), false, paymentStatus);
+	assert.equal(bookingActions({ ...paid, tourData: null }, 'USER', now).refundPending, false);
+});
 test('completion and reviews require elapsed paid trips and the correct role', () => {
 	const finished = {
 		...booking,

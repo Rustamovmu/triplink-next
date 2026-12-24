@@ -1063,5 +1063,9 @@
 	"Discover tours, connect with travel agents, and share your journeys with TripLink.": "Discover tours, connect with travel agents, and share your journeys with TripLink.",
 	"Empty AI response": "Empty AI response",
 	"Check {{filter}}. Enter valid values and keep the minimum before the maximum.": "Check {{filter}}. Enter valid values and keep the minimum before the maximum.",
-	"Choose a start date, an end date, or both. Entire days are included.": "Choose a start date, an end date, or both. Entire days are included."
+	"Choose a start date, an end date, or both. Entire days are included.": "Choose a start date, an end date, or both. Entire days are included.",
+	"The tour was cancelled. An admin decides about the refund.": "The tour was cancelled. An admin decides about the refund.",
+	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.",
+	"The tour was cancelled.": "The tour was cancelled.",
+	"Expired unpaid booking after departure.": "Expired unpaid booking after departure."
 }

@@ -21,6 +21,8 @@ import { Booking, BookingStatus, PaymentStatus, Tour, totalOf } from '../../type
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
 import { CardActions, displayDate, Pager, QueryState, reloadIfRefused, useAction, useCardActions } from './Common';
 import { formatCurrency } from '../../triplink/locale';
+// Reasons that the API writes itself. The reasons of members are shown as they were written.
+const SYSTEM_REASONS = ['The tour was cancelled.', 'Expired unpaid booking after departure.'];
 export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => Promise<unknown> }) {
 	const { t, i18n } = useTranslation('common');
 
@@ -133,6 +135,7 @@ function BookingRow({
 
 	const member = useReactiveVar(memberVar)!;
 	const agentView = member.memberType === 'AGENT';
+	const reasonText = (text: string) => (SYSTEM_REASONS.includes(text) ? t(text) : text);
 	const client = useApolloClient();
 	const [reason, setReason] = useState('');
 	const [rating, setRating] = useState(5);
@@ -283,7 +286,7 @@ function BookingRow({
 					)}
 					{booking.cancellationReason && (
 						<Typography>
-							{t('Cancellation:')} {booking.cancellationReason}
+							{t('Cancellation:')} {reasonText(booking.cancellationReason)}
 						</Typography>
 					)}
 					{booking.rejectionReason && (
@@ -293,8 +296,11 @@ function BookingRow({
 					)}
 					{booking.refundReason && (
 						<Typography>
-							{t('Refund:')} {booking.refundReason}
+							{t('Refund:')} {reasonText(booking.refundReason)}
 						</Typography>
+					)}
+					{acts.refundPending && (
+						<Alert severity="warning">{t('The tour was cancelled. An admin decides about the refund.')}</Alert>
 					)}
 					{acts.departureGone && (
 						<Alert severity="warning">

@@ -12,6 +12,8 @@ export function bookingActions(booking: Booking, role: Role, now = Date.now()) {
 	return {
 		// A moved or removed departure never gets its ID back, so the booking can no longer be confirmed.
 		departureGone: role === 'USER' && pending && unpaid && future && Boolean(booking.tourData) && !departure,
+		// Other open bookings end together with a cancelled tour.
+		refundPending: confirmed && paid && booking.tourData?.tourStatus === 'CANCELLED',
 		cancel: role === 'USER' && unpaid && future && (pending || confirmed),
 		pay: role === 'USER' && unpaid && future && confirmed && Boolean(active),
 		confirm: role === 'AGENT' && pending && unpaid && future && booking.tourData?.tourStatus === 'ACTIVE',

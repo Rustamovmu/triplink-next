@@ -515,6 +515,10 @@ export function OwnedTours({ admin = false }: { admin?: boolean }) {
 							? t(
 									'Resubmit this tour for admin approval? It will be hidden from public listings. Tours with confirmed bookings cannot be resubmitted.',
 							  )
+							: next === 'CANCELLED'
+							? t(
+									'Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.',
+							  )
 							: t('Change this tour to {{status}}?', { status: t(next) });
 						void actions.card(tour._id).ask(confirmation, async () => {
 							const input = { tourId: tour._id, tourStatus: next };
