@@ -183,7 +183,7 @@ const messagePage =
 		shared['../../triplink/Common'] = shared['../triplink/Common'] = shared['./Common'];
 		shared['../../cs/Faq'] = load('libs/components/cs/Faq.tsx', shared);
 		// The admin pages. Their layout only adds the menu and the check of the role.
-		shared['next-i18next/serverSideTranslations'] = {};
+		shared['../../../libs/triplink/serverSideTranslations'] = {};
 		shared['../../../libs/components/layout/LayoutAdmin'] = { __esModule: true, default: (Component) => Component };
 		shared['../../../libs/components/triplink/Session'] = { Access: ({ children }) => children };
 		shared['../../../libs/components/triplink/Common'] = shared['./Common'];

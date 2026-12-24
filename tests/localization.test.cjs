@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const ts = require('typescript');
 const i18next = require('i18next');
 const { audit, compare, duplicateKeys } = require('../scripts/audit-translations.cjs');
@@ -138,9 +139,14 @@ test('homepage loader retains missing, empty and null English fallbacks without 
 	}
 	assert.strictEqual(await serverSideTranslations('en', ['common']), original);
 });
-test('About and Help Center loaders use only supported locales and stay below 128 kB', async () => {
+test('every page loads only the supported locales, without English texts that are translated, and stays below 100 kB', async () => {
 	const { i18n } = require('../next-i18next.config');
-	for (const file of ['pages/about/index.tsx', 'pages/help-center/index.tsx']) {
+	const helper = load('libs/triplink/serverSideTranslations.ts');
+	const english = Object.keys(JSON.parse(fs.readFileSync('public/locales/en/common.json', 'utf8')));
+	const files = fs.readdirSync('pages', { recursive: true }).map((file) => path.join('pages', file)).filter((file) => file.endsWith('.tsx'));
+	const pages = files.filter((file) => fs.readFileSync(file, 'utf8').includes('serverSideTranslations'));
+	assert.ok(pages.length >= 23);
+	for (const file of pages) {
 		const ast = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 		// Execute the page's actual data loader without loading its client components.
 		const source = ast.statements.filter((statement) =>
@@ -148,13 +154,18 @@ test('About and Help Center loaders use only supported locales and stay below 12
 			(ts.isVariableStatement(statement) && statement.declarationList.declarations.some((d) => d.name.getText(ast) === 'getStaticProps')),
 		).map((statement) => statement.getText(ast)).join('\n');
 		const exports = {};
-		new Function('require', 'exports', ts.transpileModule(source, { compilerOptions: { module: 1 } }).outputText)(require, exports);
+		const read = (name) => (path.join(path.dirname(file), name) === 'libs/triplink/serverSideTranslations' ? helper : require(name));
+		new Function('require', 'exports', ts.transpileModule(source, { compilerOptions: { module: 1 } }).outputText)(read, exports);
 		for (const locale of i18n.locales) {
 			const { props } = await exports.getStaticProps({ locale });
+			const store = props._nextI18Next.initialI18nStore;
 			assert.equal(props._nextI18Next.initialLocale, locale);
-			assert.deepEqual(Object.keys(props._nextI18Next.initialI18nStore).sort(), [...new Set([locale, 'en'])].sort());
-			assert.ok(Object.keys(props._nextI18Next.initialI18nStore[locale].common).length >= 1027);
-			assert.ok(Buffer.byteLength(JSON.stringify(props)) + 1024 < 128 * 1024, `${file}: ${locale} exceeds the page-data budget`);
+			assert.deepEqual(Object.keys(store).sort(), [...new Set([locale, 'en'])].sort());
+			assert.ok(Object.keys(store[locale].common).length >= 1027);
+			// English is only the fallback for texts without a translation.
+			const missing = locale === 'en' ? english : english.filter((key) => !store[locale].common[key]);
+			assert.deepEqual(Object.keys(store.en.common), missing, `${file}: ${locale} loads texts that it does not need`);
+			assert.ok(Buffer.byteLength(JSON.stringify(props)) + 1024 < 100 * 1000, `${file}: ${locale} exceeds the page-data budget`);
 		}
 	}
 });
