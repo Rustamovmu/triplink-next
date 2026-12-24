@@ -1083,5 +1083,7 @@
 	"The tour was cancelled. An admin decides about the refund.": "Sayohat bekor qilindi. Pulni qaytarish haqida administrator qaror qiladi.",
 	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "Ushbu sayohat bekor qilinsinmi? Buni ortga qaytarib bo‘lmaydi. To‘lanmagan band qilishlar bekor qilinadi, to‘langanlarining puli esa safar allaqachon boshlangan bo‘lmasa qaytariladi.",
 	"The tour was cancelled.": "Sayohat bekor qilindi.",
-	"Expired unpaid booking after departure.": "Jo‘nash sanasi o‘tgani uchun to‘lanmagan band qilish muddati tugadi."
+	"Expired unpaid booking after departure.": "Jo‘nash sanasi o‘tgani uchun to‘lanmagan band qilish muddati tugadi.",
+	"Tour status": "Sayohat holati",
+	"Show open refund decisions": "Pul qaytarish qarori kutilayotganlarni ko‘rsatish"
 }

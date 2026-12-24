@@ -40,12 +40,13 @@ const environment = messagePage({
 	],
 	saved: { _id: 'new', bookingCode: 'TL-NEW', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' },
 	find: (name, { input }, { rows }) => {
-		const { bookingStatus, tourStatus } = input.search;
+		const { bookingStatus, paymentStatus, tourStatus } = input.search;
 		return name === 'MY_REVIEWS'
 			? []
 			: rows
 					.filter((row) => !bookingStatus || row.bookingStatus === bookingStatus)
-					.filter((row) => !tourStatus || row.tourStatus === tourStatus);
+					.filter((row) => !paymentStatus || row.paymentStatus === paymentStatus)
+					.filter((row) => !tourStatus || (row.tourData ?? row).tourStatus === tourStatus);
 	},
 });
 // How often the bookings were loaded. Reviews are loaded for some cards as well.
@@ -560,11 +561,75 @@ test('a cancelled tour is explained on its bookings', () =>
 			for (const { _id } of state.rows) assert.equal(has(_id, adminDecides), _id === 'TL-PAID', `${type} ${_id}`);
 		}
 	}));
+const showDecisions = 'Show open refund decisions';
+const filters = (page) => ['Booking status', 'Payment status', 'Tour status'].map((label) => page.field(label).value);
+test('an admin finds the bookings that wait for a refund decision with one button', () =>
+	environment(async ({ state, page, until }) => {
+		const paid = { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', ...past };
+		state.rows = [
+			booking('TL-WAITING', { ...paid, tourData: cancelled }),
+			booking('TL-TAKES-PLACE', paid),
+			booking('TL-UNPAID', { ...paid, paymentStatus: 'UNPAID', tourData: cancelled }),
+			booking('TL-COMPLETED', { ...paid, bookingStatus: 'COMPLETED', tourData: cancelled }),
+		];
+		const codes = () => page.cards().map((card) => /TL-[A-Z-]+/.exec(card.textContent)[0]);
+		window.confirm = () => true;
+		await page.show('ADMIN', 'BookingsPanel', { admin: true });
+		await page.settle();
+		assert.equal(codes().length, 4);
+		page.button('Page 2').click();
+		await page.settle();
+
+		page.button(showDecisions).click();
+		await page.settle();
+		assert.deepEqual(codes(), ['TL-WAITING']);
+		assert.deepEqual(filters(page), ['CONFIRMED', 'PAID', 'CANCELLED']);
+		assert.equal(page.button('Page 1').getAttribute('aria-current'), 'true', 'starts on the first page again');
+
+		// The refunded booking leaves the list, and the message stays.
+		await page.choose('Reason (3–500 characters)', 'A good reason');
+		state.answer = () => {
+			state.rows = state.rows.slice(1);
+		};
+		page.button('Simulate refund').click();
+		await until(() => !page.cards().length, 'the refunded booking is gone');
+		await page.settle();
+		assert.deepEqual(page.texts(), ['Saved', 'No results']);
+	}));
+test('only an admin can filter bookings by the status of the tour', () =>
+	environment(async ({ state, page }) => {
+		state.rows = [booking('TL-1', { tourData: cancelled }), booking('TL-2')];
+		for (const type of ['USER', 'AGENT']) {
+			await page.show(type, 'BookingsPanel');
+			await page.settle();
+			assert.ok(page.card('TL-1') && page.card('TL-2'), type);
+			assert.ok(!page.field('Tour status') && !page.button(showDecisions), type);
+		}
+		await page.show('ADMIN', 'BookingsPanel', { admin: true });
+		await page.settle();
+		const options = [...page.field('Tour status').querySelectorAll('option')].map(({ value }) => value);
+		assert.deepEqual(options, ['', 'DRAFT', 'PENDING', 'ACTIVE', 'SOLD_OUT', 'COMPLETED', 'CANCELLED']);
+		page.button('Page 2').click();
+		await page.settle();
+		await page.choose('Tour status', 'CANCELLED');
+		await page.settle();
+		assert.ok(page.card('TL-1') && !page.card('TL-2'));
+		assert.equal(page.button('Page 1').getAttribute('aria-current'), 'true', 'starts on the first page again');
+
+		// Every filter keeps the choices of the others.
+		await page.choose('Booking status', 'PENDING');
+		await page.choose('Payment status', 'UNPAID');
+		assert.deepEqual(filters(page), ['PENDING', 'UNPAID', 'CANCELLED']);
+		await page.choose('Tour status', 'ACTIVE');
+		await page.settle();
+		assert.deepEqual(filters(page), ['PENDING', 'UNPAID', 'ACTIVE']);
+		assert.ok(!page.card('TL-1') && page.card('TL-2'));
+	}));
 test('the texts about cancelled tours exist in every language', () => {
 	const [english, ...others] = ['en', 'kr', 'uz'].map((locale) =>
 		JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8')),
 	);
-	for (const text of [tourCancelled, expired, adminDecides, cancelQuestion]) {
+	for (const text of [tourCancelled, expired, adminDecides, cancelQuestion, 'Tour status', showDecisions]) {
 		assert.equal(english[text], text);
 		for (const words of others) assert.ok(words[text] && words[text] !== text, text);
 	}

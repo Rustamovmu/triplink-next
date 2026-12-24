@@ -1067,5 +1067,7 @@
 	"The tour was cancelled. An admin decides about the refund.": "The tour was cancelled. An admin decides about the refund.",
 	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.",
 	"The tour was cancelled.": "The tour was cancelled.",
-	"Expired unpaid booking after departure.": "Expired unpaid booking after departure."
+	"Expired unpaid booking after departure.": "Expired unpaid booking after departure.",
+	"Tour status": "Tour status",
+	"Show open refund decisions": "Show open refund decisions"
 }

@@ -1067,5 +1067,7 @@
 	"The tour was cancelled. An admin decides about the refund.": "투어가 취소되었습니다. 환불 여부는 관리자가 결정합니다.",
 	"Cancel this tour? This cannot be undone. Unpaid bookings are cancelled, and paid bookings are refunded unless the trip has already begun.": "이 투어를 취소하시겠습니까? 되돌릴 수 없습니다. 결제되지 않은 예약은 취소되고, 결제된 예약은 여행이 이미 시작된 경우를 제외하고 환불됩니다.",
 	"The tour was cancelled.": "투어가 취소되었습니다.",
-	"Expired unpaid booking after departure.": "출발일이 지나 결제되지 않은 예약이 만료되었습니다."
+	"Expired unpaid booking after departure.": "출발일이 지나 결제되지 않은 예약이 만료되었습니다.",
+	"Tour status": "투어 상태",
+	"Show open refund decisions": "환불 결정 대기 예약 보기"
 }

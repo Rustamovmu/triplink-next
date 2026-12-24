@@ -17,7 +17,7 @@ import {
 } from '../../../apollo/user/triplink';
 import { ADMIN_BOOKINGS, ADMIN_REFUND, ADMIN_EXPIRE } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
-import { Booking, BookingStatus, PaymentStatus, Tour, totalOf } from '../../types/triplink';
+import { Booking, BookingStatus, PaymentStatus, Tour, TourStatus, totalOf } from '../../types/triplink';
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
 import { CardActions, displayDate, Pager, QueryState, reloadIfRefused, useAction, useCardActions } from './Common';
 import { formatCurrency } from '../../triplink/locale';
@@ -468,6 +468,36 @@ function BookingRow({
 		</Card>
 	);
 }
+function StatusFilter<T extends string>({
+	label,
+	value,
+	options,
+	onChange,
+}: {
+	label: string;
+	value: T | '';
+	options: T[];
+	onChange: (value: T | '') => void;
+}) {
+	const { t } = useTranslation('common');
+	return (
+		<TextField
+			select
+			label={label}
+			value={value}
+			SelectProps={{ displayEmpty: true }}
+			InputLabelProps={{ shrink: true }}
+			onChange={(e) => onChange(e.target.value as T | '')}
+		>
+			<MenuItem value="">{t('All')}</MenuItem>
+			{options.map((option) => (
+				<MenuItem key={option} value={option}>
+					{t(String(option))}
+				</MenuItem>
+			))}
+		</TextField>
+	);
+}
 export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 	const { t } = useTranslation('common');
 
@@ -475,12 +505,23 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 	const [page, setPage] = useState(1);
 	const [status, setStatus] = useState<BookingStatus | ''>('');
 	const [payment, setPayment] = useState<PaymentStatus | ''>('');
+	const [tourStatus, setTourStatus] = useState<TourStatus | ''>('');
+	function show(booking: BookingStatus | '', paid: PaymentStatus | '', tour: TourStatus | '') {
+		setStatus(booking);
+		setPayment(paid);
+		setTourStatus(tour);
+		setPage(1);
+	}
 	const query = useQuery(admin ? ADMIN_BOOKINGS : member?.memberType === 'AGENT' ? AGENT_BOOKINGS : MY_BOOKINGS, {
 		variables: {
 			input: {
 				page,
 				limit: 12,
-				search: { ...(status ? { bookingStatus: status } : {}), ...(payment ? { paymentStatus: payment } : {}) },
+				search: {
+					...(status ? { bookingStatus: status } : {}),
+					...(payment ? { paymentStatus: payment } : {}),
+					...(tourStatus ? { tourStatus } : {}),
+				},
 			},
 		},
 		skip: !member,
@@ -490,7 +531,7 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 	const list = query.data?.result.list ?? [];
 	const actions = useCardActions(
 		list.map((booking) => booking._id),
-		[page, status, payment].join(),
+		[page, status, payment, tourStatus].join(),
 		() => query.refetch(),
 	);
 	return (
@@ -499,43 +540,41 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 				{t('Payments and refunds are simulated. Booking status and payment status are independent.')}
 			</Alert>
 			<Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} className="triplink-bookings__filters">
-				<TextField
-					select
+				<StatusFilter
 					label={t('Booking status')}
 					value={status}
-					SelectProps={{ displayEmpty: true }}
-					InputLabelProps={{ shrink: true }}
-					onChange={(e) => {
-						setStatus(e.target.value as BookingStatus | '');
-						setPage(1);
-					}}
-				>
-					<MenuItem value="">{t('All')}</MenuItem>
-					{['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED'].map((value) => (
-						<MenuItem key={value} value={value}>
-							{t(String(value))}
-						</MenuItem>
-					))}
-				</TextField>
-				<TextField
-					select
+					options={['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED']}
+					onChange={(value) => show(value, payment, tourStatus)}
+				/>
+				<StatusFilter
 					label={t('Payment status')}
 					value={payment}
-					SelectProps={{ displayEmpty: true }}
-					InputLabelProps={{ shrink: true }}
-					onChange={(e) => {
-						setPayment(e.target.value as PaymentStatus | '');
-						setPage(1);
-					}}
-				>
-					<MenuItem value="">{t('All')}</MenuItem>
-					{['UNPAID', 'PAID', 'REFUNDED'].map((value) => (
-						<MenuItem key={value} value={value}>
-							{t(String(value))}
-						</MenuItem>
-					))}
-				</TextField>
+					options={['UNPAID', 'PAID', 'REFUNDED']}
+					onChange={(value) => show(status, value, tourStatus)}
+				/>
+				{admin && (
+					<StatusFilter
+						label={t('Tour status')}
+						value={tourStatus}
+						options={['DRAFT', 'PENDING', 'ACTIVE', 'SOLD_OUT', 'COMPLETED', 'CANCELLED']}
+						onChange={(value) => show(status, payment, value)}
+					/>
+				)}
 			</Stack>
+			{admin && (
+				<Button
+					variant="outlined"
+					sx={{
+						alignSelf: 'flex-start',
+						minHeight: 44,
+						borderColor: '#97bcb6',
+						'&:hover': { borderColor: '#6faba2', bgcolor: '#edf6f3' },
+					}}
+					onClick={() => show('CONFIRMED', 'PAID', 'CANCELLED')}
+				>
+					{t('Show open refund decisions')}
+				</Button>
+			)}
 			{actions.above}
 			{/* While a list reloads after an action, its cards and their messages stay in place. */}
 			<QueryState

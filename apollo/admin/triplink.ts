@@ -129,7 +129,7 @@ export const ADMIN_TOURS: TypedDocumentNode<
 `;
 export const ADMIN_BOOKINGS: TypedDocumentNode<
 	Result<PageResult<Booking>>,
-	{ input: Inquiry<{ bookingStatus?: BookingStatus; paymentStatus?: PaymentStatus }> }
+	{ input: Inquiry<{ bookingStatus?: BookingStatus; paymentStatus?: PaymentStatus; tourStatus?: TourStatus }> }
 > = gql`
 	query ADMIN_BOOKINGS($input: AllBookingsInquiry!) {
 		result: getAllBookingsByAdmin(input: $input) {
