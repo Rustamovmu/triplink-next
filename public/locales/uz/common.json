@@ -1088,5 +1088,6 @@
 	"Show open refund decisions": "Pul qaytarish qarori kutilayotganlarni ko‘rsatish",
 	"Decline refund": "Pulni qaytarishni rad etish",
 	"Refund declined:": "Pulni qaytarish rad etildi:",
-	"Decline the refund for this booking? The booking will be completed and stay paid.": "Ushbu band qilish uchun pulni qaytarish rad etilsinmi? Band qilish yakunlanadi va to‘langan holatda qoladi."
+	"Decline the refund for this booking? The booking will be completed and stay paid.": "Ushbu band qilish uchun pulni qaytarish rad etilsinmi? Band qilish yakunlanadi va to‘langan holatda qoladi.",
+	"Open refund decisions: {{count}}": "Kutilayotgan pul qaytarish qarorlari: {{count}}"
 }

@@ -1072,5 +1072,6 @@
 	"Show open refund decisions": "환불 결정 대기 예약 보기",
 	"Decline refund": "환불 거절",
 	"Refund declined:": "환불 거절 사유:",
-	"Decline the refund for this booking? The booking will be completed and stay paid.": "이 예약의 환불을 거절하시겠습니까? 예약은 완료로 처리되고 결제 완료 상태로 유지됩니다."
+	"Decline the refund for this booking? The booking will be completed and stay paid.": "이 예약의 환불을 거절하시겠습니까? 예약은 완료로 처리되고 결제 완료 상태로 유지됩니다.",
+	"Open refund decisions: {{count}}": "대기 중인 환불 결정: {{count}}건"
 }

@@ -15,7 +15,14 @@ import {
 	CREATE_REVIEW,
 	MY_REVIEWS,
 } from '../../../apollo/user/triplink';
-import { ADMIN_BOOKINGS, ADMIN_REFUND, ADMIN_DECLINE_REFUND, ADMIN_EXPIRE } from '../../../apollo/admin/triplink';
+import {
+	ADMIN_BOOKINGS,
+	ADMIN_REFUND,
+	ADMIN_DECLINE_REFUND,
+	ADMIN_EXPIRE,
+	ADMIN_OPEN_DECISIONS,
+	openDecisions,
+} from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
 import { Booking, BookingStatus, PaymentStatus, Tour, TourStatus, totalOf } from '../../types/triplink';
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
@@ -553,11 +560,25 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 		fetchPolicy: 'network-only',
 		notifyOnNetworkStatusChange: true,
 	});
+	const decisions = useQuery(ADMIN_OPEN_DECISIONS, {
+		variables: { input: { page: 1, limit: 1, search: openDecisions } },
+		skip: !admin || member?.memberType !== 'ADMIN',
+		fetchPolicy: 'cache-and-network',
+	});
+	const open = totalOf(decisions.data?.result);
+	// The number is only a hint, so nothing waits for it and its errors are not shown. The admin menu gets it as well.
+	const recount = () => {
+		if (admin) decisions.refetch().catch(() => {});
+	};
+	const reload = () => {
+		recount();
+		return query.refetch();
+	};
 	const list = query.data?.result.list ?? [];
 	const actions = useCardActions(
 		list.map((booking) => booking._id),
 		[page, status, payment, tourStatus].join(),
-		() => query.refetch(),
+		reload,
 	);
 	return (
 		<Stack spacing={2} className={!admin && member?.memberType === 'AGENT' ? 'triplink-bookings' : undefined}>
@@ -595,9 +616,13 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 						borderColor: '#97bcb6',
 						'&:hover': { borderColor: '#6faba2', bgcolor: '#edf6f3' },
 					}}
-					onClick={() => show('CONFIRMED', 'PAID', 'CANCELLED')}
+					onClick={() => {
+						show(openDecisions.bookingStatus, openDecisions.paymentStatus, openDecisions.tourStatus);
+						recount();
+					}}
 				>
 					{t('Show open refund decisions')}
+					{open > 0 && ` (${open})`}
 				</Button>
 			)}
 			{actions.above}
@@ -609,12 +634,7 @@ export function BookingsPanel({ admin = false }: { admin?: boolean }) {
 				retry={() => query.refetch()}
 			>
 				{list.map((booking) => (
-					<BookingRow
-						key={booking._id}
-						booking={booking}
-						action={actions.card(booking._id)}
-						refetch={() => query.refetch()}
-					/>
+					<BookingRow key={booking._id} booking={booking} action={actions.card(booking._id)} refetch={reload} />
 				))}
 			</QueryState>
 			<Pager page={page} total={totalOf(query.data?.result)} onChange={setPage} />

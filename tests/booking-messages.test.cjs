@@ -23,7 +23,15 @@ const changed = {
 const changedText = 'This record changed. Refresh and try again.';
 const environment = messagePage({
 	files: ['Bookings', 'Members', 'TourDetail', 'TourManagement'],
-	queries: ['MY_BOOKINGS', 'AGENT_BOOKINGS', 'ADMIN_BOOKINGS', 'MY_REVIEWS', 'AGENT_TOURS', 'ADMIN_TOURS'],
+	queries: [
+		'MY_BOOKINGS',
+		'AGENT_BOOKINGS',
+		'ADMIN_BOOKINGS',
+		'ADMIN_OPEN_DECISIONS',
+		'MY_REVIEWS',
+		'AGENT_TOURS',
+		'ADMIN_TOURS',
+	],
 	mutations: [
 		'CREATE_BOOKING',
 		'PAY_BOOKING',
@@ -40,18 +48,21 @@ const environment = messagePage({
 		'ADMIN_TOUR_UPDATE',
 	],
 	saved: { _id: 'new', bookingCode: 'TL-NEW', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' },
-	find: (name, { input }, { rows }) => {
+	find: (name, { input }, { rows, countFails }) => {
 		const { bookingStatus, paymentStatus, tourStatus } = input.search;
-		return name === 'MY_REVIEWS'
-			? []
-			: rows
-					.filter((row) => !bookingStatus || row.bookingStatus === bookingStatus)
-					.filter((row) => !paymentStatus || row.paymentStatus === paymentStatus)
-					.filter((row) => !tourStatus || (row.tourData ?? row).tourStatus === tourStatus);
+		if (name === 'MY_REVIEWS') return [];
+		const found = rows
+			.filter((row) => !bookingStatus || row.bookingStatus === bookingStatus)
+			.filter((row) => !paymentStatus || row.paymentStatus === paymentStatus)
+			.filter((row) => !tourStatus || (row.tourData ?? row).tourStatus === tourStatus);
+		if (name !== 'ADMIN_OPEN_DECISIONS') return found;
+		if (countFails) return { message: 'No count', extensions: { code: 'INTERNAL_SERVER_ERROR' } };
+		// Like the API: without a result there is no total at all.
+		return { metaCounter: found.length ? [{ total: found.length }] : [] };
 	},
 });
 // How often the bookings were loaded. Reviews are loaded for some cards as well.
-const loads = (state) => state.loaded.filter((name) => name !== 'MY_REVIEWS').length;
+const loads = (state) => state.loaded.filter((name) => !['MY_REVIEWS', 'ADMIN_OPEN_DECISIONS'].includes(name)).length;
 const booking = (code, values = {}) => ({
 	_id: code,
 	bookingCode: code,
@@ -603,7 +614,7 @@ test('an admin finds the bookings that wait for a refund decision with one butto
 		page.button('Page 2').click();
 		await page.settle();
 
-		page.button(showDecisions).click();
+		page.button(`${showDecisions} (1)`).click();
 		await page.settle();
 		assert.deepEqual(codes(), ['TL-WAITING']);
 		assert.deepEqual(filters(page), ['CONFIRMED', 'PAID', 'CANCELLED']);
@@ -616,8 +627,66 @@ test('an admin finds the bookings that wait for a refund decision with one butto
 		};
 		page.button('Simulate refund').click();
 		await until(() => !page.cards().length, 'the refunded booking is gone');
+		await until(() => page.button(showDecisions), 'no number without open decisions');
 		await page.settle();
 		assert.deepEqual(page.texts(), ['Saved', 'No results']);
+	}));
+const waiting = (code) =>
+	booking(code, { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', ...past, tourData: cancelled });
+const decisionsButton = (page) =>
+	[...document.querySelectorAll('button')].find((button) => button.textContent.startsWith(showDecisions))?.textContent;
+test('the button shows how many refund decisions are open', () =>
+	environment(async ({ state, page, until }) => {
+		state.rows = [waiting('TL-1'), waiting('TL-2'), waiting('TL-3'), booking('TL-4')];
+		window.confirm = () => true;
+		await page.show('ADMIN', 'BookingsPanel', { admin: true });
+		const shows = (text) => until(() => decisionsButton(page) === text, `"${text}", not "${decisionsButton(page)}"`);
+		await shows(`${showDecisions} (3)`);
+
+		// A decision of this admin.
+		await page.choose('Reason (3–500 characters)', 'A good reason', page.card('TL-1'));
+		state.answer = () => {
+			state.rows = [{ ...state.rows[0], bookingStatus: 'COMPLETED' }, ...state.rows.slice(1)];
+		};
+		page.button('Decline refund', page.card('TL-1')).click();
+		await shows(`${showDecisions} (2)`);
+		await page.settle();
+
+		// A decision of another admin, noticed by a refused action.
+		await page.choose('Reason (3–500 characters)', 'A good reason', page.card('TL-2'));
+		state.answer = () => {
+			state.rows = [state.rows[0], { ...state.rows[1], paymentStatus: 'REFUNDED' }, ...state.rows.slice(2)];
+			return changed;
+		};
+		page.button('Simulate refund', page.card('TL-2')).click();
+		await until(() => page.texts().includes(changedText), 'the refusal');
+		await shows(`${showDecisions} (1)`);
+
+		// The number and the list that the button opens are from the same moment.
+		state.rows = [...state.rows, waiting('TL-5')];
+		page.button(`${showDecisions} (1)`).click();
+		await shows(`${showDecisions} (2)`);
+	}));
+test('a number that cannot be loaded does not disturb the bookings', () =>
+	environment(async ({ state, page, until }) => {
+		state.countFails = true;
+		state.rows = [waiting('TL-1')];
+		window.confirm = () => true;
+		await page.show('ADMIN', 'BookingsPanel', { admin: true });
+		await page.settle();
+		assert.equal(decisionsButton(page), showDecisions);
+		await page.choose('Reason (3–500 characters)', 'A good reason');
+		page.button('Decline refund').click();
+		await until(() => page.texts().includes('Saved'), 'the action is saved');
+	}));
+test('travelers and agents do not ask for the number of open decisions', () =>
+	environment(async ({ state, page }) => {
+		state.rows = [waiting('TL-1')];
+		for (const type of ['USER', 'AGENT']) {
+			await page.show(type, 'BookingsPanel');
+			await page.settle();
+		}
+		assert.ok(!state.loaded.includes('ADMIN_OPEN_DECISIONS'));
 	}));
 test('an admin declines a refund with a reason that everyone then sees', () =>
 	environment(async ({ state, page, until }) => {

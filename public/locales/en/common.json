@@ -1072,5 +1072,6 @@
 	"Show open refund decisions": "Show open refund decisions",
 	"Decline refund": "Decline refund",
 	"Refund declined:": "Refund declined:",
-	"Decline the refund for this booking? The booking will be completed and stay paid.": "Decline the refund for this booking? The booking will be completed and stay paid."
+	"Decline the refund for this booking? The booking will be completed and stay paid.": "Decline the refund for this booking? The booking will be completed and stay paid.",
+	"Open refund decisions: {{count}}": "Open refund decisions: {{count}}"
 }

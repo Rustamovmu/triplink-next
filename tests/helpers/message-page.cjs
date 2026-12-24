@@ -81,10 +81,11 @@ const messagePage =
 				}),
 		);
 		const h = React.createElement;
-		const box = ({ children, component = 'div', className, onSubmit }) =>
-			h(component, { className, onSubmit }, children);
+		const box = ({ children, component = 'div', className, onSubmit, 'aria-hidden': hidden }) =>
+			h(component, { className, onSubmit, 'aria-hidden': hidden }, children);
 		const memberVar = apollo.makeVar(null);
 		const documents = { ...operations('query', queries), ...operations('mutation', mutations) };
+		documents.openDecisions = load('apollo/admin/triplink.ts').openDecisions;
 		// The real editor needs a browser with a layout.
 		const Editor = ({ onReady }) => {
 			React.useEffect(() => onReady(true), []);
@@ -124,6 +125,10 @@ const messagePage =
 				Button: ({ children, onClick, disabled, type = 'button', component = 'button', ...props }) =>
 					h(component, { onClick, disabled, type, 'aria-expanded': props['aria-expanded'] }, children),
 				CircularProgress: () => h('progress'),
+				List: box,
+				ListItemButton: ({ children }) => h('span', { className: 'menu-item' }, children),
+				ListItemIcon: box,
+				ListItemText: ({ primary }) => h('span', null, primary),
 				MenuItem: ({ value, children }) => h('option', { value }, children),
 				Pagination: ({ count, page, onChange }) =>
 					[...Array(count).keys()].map((index) =>
@@ -188,7 +193,7 @@ const messagePage =
 				root.render(h(apollo.ApolloProvider, { client }, h(components[name], props)));
 				await until(
 					() =>
-						document.querySelector('article, form, table, button, [role="alert"]') &&
+						document.querySelector('article, form, table, button, nav, [role="alert"]') &&
 						!document.querySelector('progress'),
 					name,
 				);

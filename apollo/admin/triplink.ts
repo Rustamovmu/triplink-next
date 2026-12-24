@@ -600,6 +600,21 @@ export const ADMIN_TOUR_UPDATE: TypedDocumentNode<
 		}
 	}
 `;
+// Paid bookings of cancelled tours: an admin has to decide about the refund.
+export const openDecisions = { bookingStatus: 'CONFIRMED', paymentStatus: 'PAID', tourStatus: 'CANCELLED' } as const;
+// Only their number. The API counts all of them, whatever the limit is.
+export const ADMIN_OPEN_DECISIONS: TypedDocumentNode<
+	Result<Pick<PageResult<Booking>, 'metaCounter'>>,
+	{ input: Inquiry<typeof openDecisions> }
+> = gql`
+	query ADMIN_OPEN_DECISIONS($input: AllBookingsInquiry!) {
+		result: getAllBookingsByAdmin(input: $input) {
+			metaCounter {
+				total
+			}
+		}
+	}
+`;
 export const ADMIN_REFUND: TypedDocumentNode<
 	Result<Booking>,
 	{ input: { bookingId: string; refundReason: string } }
