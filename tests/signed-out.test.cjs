@@ -49,6 +49,7 @@ const browser = async (work, locale = 'en') => {
 	];
 	const before = Object.fromEntries(keys.map((key) => [key, Object.getOwnPropertyDescriptor(global, key)]));
 	const dom = new JSDOM('');
+	dom.window.__APOLLO_CLIENT__ = true; // Otherwise Apollo Client keeps the process open for ten seconds to suggest its browser extension.
 	const values = new Map();
 	const channels = new Set();
 	const roots = [];

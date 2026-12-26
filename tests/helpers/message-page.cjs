@@ -29,6 +29,10 @@ const load = (file, mocks = {}) => {
 	}, exported);
 	return exported;
 };
+// Waits in short rounds. A busy computer also delays the rounds, so the page always gets its turn.
+const rounds = async (count) => {
+	for (let round = 0; round < count; round++) await new Promise((resolve) => setTimeout(resolve, 5));
+};
 const operations = (kind, names) =>
 	Object.fromEntries(
 		names.map((name) => [name, apollo.gql(`${kind} ${name}($input: Input) { result: ${name}(input: $input) }`)]),
@@ -233,17 +237,17 @@ const messagePage =
 				const field = page.field(label, within);
 				Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, value);
 				field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-				await new Promise((resolve) => setTimeout(resolve, 20));
+				await rounds(4);
 			},
 			send: () =>
 				document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
-			settle: () => new Promise((resolve) => setTimeout(resolve, 80)),
+			settle: () => rounds(16),
 		};
 		try {
 			await work({ state, page, until, scrolled });
 		} finally {
 			root.unmount();
-			await new Promise((resolve) => setTimeout(resolve, 30));
+			await rounds(6);
 			client.stop();
 			dom.window.close();
 			console.warn = warn;

@@ -30,6 +30,7 @@ function environment({ broadcast = false, broadcastDelay = 0 } = {}) {
 		calls = [],
 		response = async () => new Response(JSON.stringify({ accessToken: token() }), { status: 200 });
 	const window = new EventTarget();
+	window.__APOLLO_CLIENT__ = true; // Otherwise Apollo Client keeps the process open for ten seconds to suggest its browser extension.
 	let invalidations = 0;
 	window.addEventListener('triplink:session-invalid', () => invalidations++);
 	Object.defineProperties(global, {
