@@ -3393,7 +3393,7 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
  .admin-brand span { font-size: 12px; font-weight: 400; border-left: 1px solid #6b8992; padding-left: 20px; color: #c9dfe5; }
  .admin-sidebar .MuiDrawer-paper { background: #fff; border-right: 1px solid #dde7eb; }
  .admin-menu { padding: 26px 14px; }
- .admin-menu a { border-radius: 9px; margin-bottom: 6px; padding: 12px; color: #536d78; font-size: 14px; }
+ .admin-menu a { border-radius: 9px; margin-bottom: 6px; padding: 12px; color: #536d78; font-size: 14px; white-space: normal; }
  .admin-menu .MuiListItemIcon-root { min-width: 36px; color: inherit; }
  .admin-menu .Mui-selected { background: #e7f2f1; color: #08675e; font-weight: 600; }
  .admin-menu .MuiListItemText-primary { font-size: 14px; }
@@ -3465,6 +3465,11 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
  .admin-member-filters { grid-template-columns: 1fr 1fr; padding: 20px 16px; gap: 12px; > :first-child { grid-column: 1 / -1; } }
  .admin-member-quickfilters { padding-inline: 16px; }
  .admin-member-pagination { padding: 20px 16px; }
+}
+// The longest texts of the header, in Uzbek, need the place of the picture on the narrowest phones.
+@media (max-width: 360px) {
+ .triplink-admin .admin-topbar .MuiAvatar-root { display: none; }
+ .triplink-admin .admin-topbar .MuiButton-text { padding-inline: 4px; }
 }
 
 // The dashboard: what waits for a decision, and below it the totals of the platform.
