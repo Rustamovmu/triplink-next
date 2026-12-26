@@ -165,7 +165,7 @@ for (const action of actions) {
 				state.rows = [state.rows[0], ...(after ? [{ ...state.rows[1], ...after }] : [])];
 			};
 			const loads = state.loaded.length;
-			page.button(press, card).click();
+			await page.doubleClick(page.button(press, card)); // Sends one request, see below.
 			const message = await page.message('Saved');
 			await page.settle();
 			assert.deepEqual(page.texts(), ['Saved']);

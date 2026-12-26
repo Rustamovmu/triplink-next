@@ -146,10 +146,12 @@ for (const [type, label, before, after, reason] of actions)
 			state.answer = () => {
 				state.rows = [booking('TL-1', { ...before, ...after }), state.rows[1]];
 			};
-			page.button(label, card).click();
+			const sent = state.requests.length;
+			await page.doubleClick(page.button(label, card));
 			assert.ok(card.contains(await page.message('Saved')), 'on the card that was used');
 			assert.ok(loads(state) > earlier, 'reloaded');
 			await page.settle();
+			assert.equal(state.requests.length, sent + 1, 'a double click sends one request');
 			assert.deepEqual(page.texts(), ['Saved']);
 			assert.equal(removed, false, 'the card stays on the page during the reload');
 			observer.disconnect();
@@ -438,6 +440,16 @@ test('the booking form does not reload without an answer from the server or befo
 		assert.equal(reloads(), 0);
 		assert.equal(state.requests.length, 0);
 	}));
+test('a double click on "Request booking" sends one booking, and another booking is possible afterwards', () =>
+	bookingForm(async ({ state, page }) => {
+		state.tour = tour(3, 4);
+		for (const count of [1, 2]) {
+			await page.doubleClick(page.button('Request booking'));
+			await page.message('TL-NEW: PENDING / UNPAID. Seats are reserved after confirmation. My bookings');
+			await page.settle();
+			assert.equal(state.requests.length, count);
+		}
+	}));
 test('a saved booking shows one message at the button, and a later refusal replaces it', () =>
 	bookingForm(async ({ state, page, send, reloads }) => {
 		state.tour = tour(3, 4);
@@ -508,8 +520,11 @@ for (const [type, label, before, after] of [
 			state.answer = () => {
 				state.rows = [ownedTour('First', { ...before, ...after }), state.rows[1]];
 			};
-			page.button(label).click();
+			const sent = state.requests.length;
+			await page.doubleClick(page.button(label));
 			assert.ok(page.card('First').contains(await page.message('Saved')));
+			await page.settle();
+			assert.equal(state.requests.length, sent + 1, 'a double click sends one request');
 		}));
 test('the tour message moves above a filtered list and goes away when a tour is opened', () =>
 	environment(async ({ state, page, until }) => {

@@ -276,7 +276,14 @@ test('security controls prevent final-provider unlinking, display recovery codes
 			true,
 		);
 		assert.match(document.body.textContent, /Email delivery is not configured/);
-		await click('Generate new recovery codes');
+		const generate = [...document.querySelectorAll('button')].find(
+			(b) => b.textContent === 'Generate new recovery codes',
+		);
+		await act(async () => {
+			generate.click();
+			generate.click();
+		});
+		assert.equal(requests.filter((r) => r.path === 'recovery-codes/generate').length, 1, 'a double click sends one');
 		assert.match(document.body.textContent, /fixture-once-only-code/);
 		await click('I saved my codes');
 		assert.doesNotMatch(document.body.textContent, /fixture-once-only-code/);

@@ -120,7 +120,7 @@ for (const following of [false, true])
 					state.rows = rows(followed);
 					return { followed };
 				};
-				page.button(press, card).click();
+				await page.doubleClick(page.button(press, card)); // A second request would undo the first.
 				const message = await page.message(text);
 				await page.settle();
 				assert.deepEqual(page.texts(), [text]);
@@ -128,6 +128,7 @@ for (const following of [false, true])
 				assert.ok(isBelow(message, page.button(next, card)), 'below the button');
 			}
 			assert.equal(lost(), false, 'the list stays during every reload');
+			assert.equal(state.requests.length, 2);
 		}));
 for (const [component, props, rows, press, answer, text] of [
 	['Follows', { memberId: id('Owner') }, [follow('Second')], 'Follow', { followed: false }, 'Member unfollowed'],
@@ -318,10 +319,11 @@ test('the favorite button says below itself what happened', () =>
 			assert.ok(isBelow(await page.message(offlineText), page.button(press)));
 			state.offline = false;
 			state.answer = () => ({ favorited });
-			page.button(press).click();
+			await page.doubleClick(page.button(press)); // A second request would undo the first.
 			assert.ok(isBelow(await page.message(text), page.button(next)));
 		}
 		assert.equal(reloads, 2, 'the tour shows its new number of favorites');
+		assert.equal(state.requests.length, 2);
 	}));
 test('a refused favorite loads the tour and the favorites again', () =>
 	environment(async (site) => {

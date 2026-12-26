@@ -406,10 +406,13 @@ test('chat renders real identities and distinct people, sends multiline text wit
 		await act(async () => Simulate.keyDown(ctx.input(), { key: 'Enter', nativeEvent: { isComposing: true } }));
 		assert.equal(ctx.sockets[0].sent.filter((f) => f.event === 'message').length, 0);
 		await act(async () => Simulate.compositionEnd(ctx.input()));
-		await act(async () => Simulate.keyDown(ctx.input(), { key: 'Enter', nativeEvent: {} }));
+		await act(async () => {
+			for (let press = 0; press < 2; press++) Simulate.keyDown(ctx.input(), { key: 'Enter', nativeEvent: {} });
+		});
 		assert.deepEqual(
-			ctx.sockets[0].sent.find((f) => f.event === 'message'),
-			{ event: 'message', data: 'First\nSecond' },
+			ctx.sockets[0].sent.filter((f) => f.event === 'message'),
+			[{ event: 'message', data: 'First\nSecond' }],
+			'pressing Enter twice sends one message',
 		);
 		assert.equal(ctx.input().value, '');
 		await ctx.click('Copy message by Guide');

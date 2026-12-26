@@ -239,6 +239,13 @@ const messagePage =
 				field.dispatchEvent(new window.Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
 				await rounds(4);
 			},
+			// The second click comes before the page can react. After that, the button is disabled until there is an answer.
+			doubleClick: async (button) => {
+				button.click();
+				button.click();
+				await null;
+				assert.equal(button.disabled, true, 'the button is disabled while sending');
+			},
 			send: () =>
 				document.querySelector('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
 			settle: () => rounds(16),

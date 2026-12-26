@@ -109,8 +109,12 @@ test('session controls list safe device information, confirm revocation, lock re
 		await click('Cancel');
 		assert.equal(document.querySelector('[role=dialog]'), null);
 		await click(document.querySelectorAll('li button')[1].getAttribute('aria-label'));
-		await click('Sign out', document.querySelector('[role=dialog]'));
-		assert.equal(calls.length, 3);
+		const signOut = [...document.querySelectorAll('[role=dialog] button')].find((b) => b.textContent === 'Sign out');
+		await act(async () => {
+			signOut.click();
+			signOut.click();
+		});
+		assert.equal(calls.length, 3, 'a double click sends one request');
 		assert.ok([...document.querySelector('[role=dialog]').querySelectorAll('button')].every((b) => b.disabled));
 		await act(async () => pending());
 		assert.equal(document.querySelectorAll('li').length, 1);
