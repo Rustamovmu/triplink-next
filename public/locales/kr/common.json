@@ -1084,5 +1084,7 @@
 	"Travelers: {{users}} · Agents: {{agents}}": "여행자: {{users}}명 · 여행사: {{agents}}곳",
 	"Visible to everyone: {{number}}": "공개 중: {{number}}개",
 	"Without refunded bookings": "환불된 예약 제외",
-	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "결제는 모의 처리됩니다. 이 금액은 여행자가 결제한 금액이며 플랫폼 수익이 아닙니다."
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "결제는 모의 처리됩니다. 이 금액은 여행자가 결제한 금액이며 플랫폼 수익이 아닙니다.",
+	"You already have an open booking for this departure.": "이 출발 일정에 이미 진행 중인 예약이 있습니다.",
+	"Send another request only if you need more seats.": "좌석이 더 필요한 경우에만 예약을 다시 요청하세요."
 }

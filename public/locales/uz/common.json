@@ -1100,5 +1100,7 @@
 	"Travelers: {{users}} · Agents: {{agents}}": "Sayohatchilar: {{users}} · Sayohat agentlari: {{agents}}",
 	"Visible to everyone: {{number}}": "Hammaga ko‘rinadigan: {{number}}",
 	"Without refunded bookings": "Puli qaytarilgan band qilishlarsiz",
-	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "To‘lovlar sinov tariqasida bajariladi. Bu summalar sayohatchilar to‘lagan pul bo‘lib, platforma daromadi emas."
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "To‘lovlar sinov tariqasida bajariladi. Bu summalar sayohatchilar to‘lagan pul bo‘lib, platforma daromadi emas.",
+	"You already have an open booking for this departure.": "Bu jo‘nash sanasi uchun sizda allaqachon ochiq band qilish bor.",
+	"Send another request only if you need more seats.": "Yangi so‘rovni faqat qo‘shimcha joy kerak bo‘lsa yuboring."
 }

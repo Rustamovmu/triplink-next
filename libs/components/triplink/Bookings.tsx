@@ -6,6 +6,7 @@ import { Alert, Button, Card, CardContent, MenuItem, Stack, TextField, Typograph
 import {
 	CREATE_BOOKING,
 	MY_BOOKINGS,
+	TOUR_BOOKINGS,
 	AGENT_BOOKINGS,
 	PAY_BOOKING,
 	CONFIRM_BOOKING,
@@ -44,6 +45,30 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 	useEffect(() => {
 		if (created) confirmation.current?.scrollIntoView({ block: 'nearest' });
 	}, [created]);
+	// Open bookings are only a hint, so nothing waits for them and their errors are not shown.
+	const bookable = member?.memberType === 'USER' && tour.tourStatus === 'ACTIVE';
+	const { data: mine, refetch } = useQuery(TOUR_BOOKINGS, {
+		variables: { input: { page: 1, limit: 100, search: { tourId: tour._id } } },
+		skip: !bookable,
+		fetchPolicy: 'network-only',
+	});
+	const reloadMine = () => {
+		refetch().catch(() => {});
+	};
+	useEffect(() => {
+		if (!bookable) return;
+		// The traveler can have booked in another tab.
+		window.addEventListener('focus', reloadMine);
+		return () => window.removeEventListener('focus', reloadMine);
+	}, [bookable, refetch]); // eslint-disable-line react-hooks/exhaustive-deps
+	// The new booking has its own message.
+	const open = (mine?.result.list ?? []).filter(
+		(booking) =>
+			maximum > 0 &&
+			booking.tourDateId === dateId &&
+			['PENDING', 'CONFIRMED'].includes(booking.bookingStatus) &&
+			booking._id !== created?._id,
+	);
 	if (!member)
 		return (
 			<Alert severity="info">
@@ -76,6 +101,7 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 								variables: { input: { tourId: tour._id, tourDateId: dateId, numberOfPeople: people } },
 							});
 							setCreated(response.data?.result ?? null);
+							reloadMine();
 							await onChanged();
 						}, onChanged),
 					null,
@@ -102,6 +128,21 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 						</MenuItem>
 					))}
 			</TextField>
+			{open.length > 0 && (
+				<Alert severity="info">
+					{t('You already have an open booking for this departure.')}
+					<ul>
+						{open.map((booking) => (
+							<li key={booking._id}>
+								{booking.bookingCode} · {booking.numberOfPeople} {t('people')} · {t(booking.bookingStatus)} /{' '}
+								{t(booking.paymentStatus)}
+							</li>
+						))}
+					</ul>
+					{t('Send another request only if you need more seats.')}{' '}
+					<Link href="/mypage?category=myBookings">{t('My bookings')}</Link>
+				</Alert>
+			)}
 			<TextField
 				label={t('People')}
 				type="number"

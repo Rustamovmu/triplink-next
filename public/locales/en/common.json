@@ -1084,5 +1084,7 @@
 	"Travelers: {{users}} · Agents: {{agents}}": "Travelers: {{users}} · Agents: {{agents}}",
 	"Visible to everyone: {{number}}": "Visible to everyone: {{number}}",
 	"Without refunded bookings": "Without refunded bookings",
-	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "Payments are simulated. These amounts are what travelers paid, not income of the platform."
+	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "Payments are simulated. These amounts are what travelers paid, not income of the platform.",
+	"You already have an open booking for this departure.": "You already have an open booking for this departure.",
+	"Send another request only if you need more seats.": "Send another request only if you need more seats."
 }

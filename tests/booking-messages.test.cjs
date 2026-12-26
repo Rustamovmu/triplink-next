@@ -25,6 +25,7 @@ const environment = messagePage({
 	files: ['Bookings', 'Members', 'TourDetail', 'TourManagement'],
 	queries: [
 		'MY_BOOKINGS',
+		'TOUR_BOOKINGS',
 		'AGENT_BOOKINGS',
 		'ADMIN_BOOKINGS',
 		'ADMIN_OPEN_DECISIONS',
@@ -48,7 +49,8 @@ const environment = messagePage({
 		'ADMIN_TOUR_UPDATE',
 	],
 	saved: { _id: 'new', bookingCode: 'TL-NEW', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' },
-	find: (name, { input }, { rows, countFails }) => {
+	find: (name, { input }, { rows, countFails, mine = [] }) => {
+		if (name === 'TOUR_BOOKINGS') return input.search.tourId === 'tour' ? mine : [];
 		const { bookingStatus, paymentStatus, tourStatus } = input.search;
 		if (name === 'MY_REVIEWS') return [];
 		const found = rows
@@ -428,6 +430,98 @@ test('the message stays when the refused booking shows that the tour is sold out
 		send();
 		await page.settle();
 		assert.deepEqual(page.texts(), [seatsGone.message, 'This tour is not available for booking.']);
+	}));
+// Compare its text, not the element: describing a whole page in a failed check takes minutes.
+const hint = () => document.querySelector('form li')?.closest('[role="alert"]');
+test('the booking form names the open bookings of the chosen departure and still sends another one', () =>
+	environment(async ({ state, page, until }) => {
+		state.mine = [
+			booking('TL-OPEN', { tourDateId: 'first', bookingStatus: 'CONFIRMED', paymentStatus: 'PAID' }),
+			booking('TL-OLD', { tourDateId: 'first', bookingStatus: 'CANCELLED' }),
+			booking('TL-OTHER', { tourDateId: 'second' }),
+		];
+		await page.show('USER', 'BookingForm', { tour: tour(3, 4), onChanged: async () => {} });
+		await page.settle();
+		assert.equal(hint()?.textContent, undefined, 'no departure is chosen');
+		await page.choose('Departure', 'first');
+		assert.deepEqual(
+			[...hint().querySelectorAll('li')].map((item) => item.textContent),
+			['TL-OPEN · 2 people · CONFIRMED / PAID'],
+		);
+		assert.ok(isBelow(hint(), page.field('Departure')) && isBelow(page.field('People'), hint()));
+		assert.ok(hint().textContent.includes('Send another request only if you need more seats.'));
+		await page.choose('Departure', 'second');
+		assert.match(hint().textContent, /TL-OTHER/);
+		assert.doesNotMatch(hint().textContent, /TL-OPEN/);
+		page.button('Request booking').click();
+		await until(() => page.texts().some((text) => text.startsWith('TL-NEW')), 'the new booking');
+		assert.equal(state.requests.length, 1);
+	}));
+test('a new booking is not in the hint next to its own message, but in the next one', () =>
+	bookingForm(async ({ state, page, until }) => {
+		state.tour = tour(3, 4);
+		state.answer = () => {
+			state.mine = [booking('new', { tourDateId: 'first' })];
+		};
+		page.button('Request booking').click();
+		await page.message('TL-NEW: PENDING / UNPAID. Seats are reserved after confirmation. My bookings');
+		await page.settle();
+		assert.equal(hint()?.textContent, undefined);
+		state.answer = () => seatsGone;
+		page.button('Request booking').click();
+		await until(() => hint(), 'the hint');
+	}));
+test('the hint disappears when the chosen departure is full', () =>
+	bookingForm(async ({ state, page, send, until }) => {
+		state.mine = [booking('TL-OPEN', { tourDateId: 'first' })];
+		window.dispatchEvent(new window.Event('focus'));
+		await until(() => hint(), 'the hint');
+		state.answer = () => {
+			state.tour = tour(0, 4);
+			return seatsGone;
+		};
+		send();
+		await page.message(seatsGone.message);
+	}));
+test('a booking from another tab is in the hint when the traveler comes back or opens the form again', () =>
+	bookingForm(async ({ state, page, until }) => {
+		state.mine = [booking('TL-TAB', { tourDateId: 'first' })];
+		await page.settle();
+		assert.equal(hint()?.textContent, undefined);
+		window.dispatchEvent(new window.Event('focus'));
+		await until(() => hint()?.textContent.includes('TL-TAB'), 'the hint');
+		state.mine = [booking('TL-LATER', { tourDateId: 'first' })];
+		// Another key makes it a new form.
+		await page.show('USER', 'BookingForm', { key: 'again', tour: tour(3, 4), onChanged: async () => {} });
+		await page.settle();
+		await page.choose('Departure', 'first');
+		await until(() => hint()?.textContent.includes('TL-LATER'), 'the hint in the new form');
+	}));
+test('open bookings that cannot be loaded do not disturb the form, and only travelers who can book ask for them', () =>
+	environment(async ({ state, page }) => {
+		state.mine = { message: 'No list', extensions: { code: 'INTERNAL_SERVER_ERROR' } };
+		await page.show('USER', 'BookingForm', { tour: tour(3, 4), onChanged: async () => {} });
+		await page.choose('Departure', 'first');
+		window.dispatchEvent(new window.Event('focus'));
+		await page.settle();
+		assert.deepEqual(page.texts(), []);
+		page.button('Request booking').click();
+		const saved = 'TL-NEW: PENDING / UNPAID. Seats are reserved after confirmation. My bookings';
+		await page.message(saved);
+		await page.settle();
+		assert.deepEqual(page.texts(), [saved]);
+		const loads = state.loaded.length;
+		for (const [type, tourStatus] of [
+			['USER', 'SOLD_OUT'],
+			['AGENT', 'ACTIVE'],
+			['ADMIN', 'ACTIVE'],
+		]) {
+			page.show(type, 'BookingForm', { tour: tour(3, 4, { tourStatus }), onChanged: async () => {} }).catch(() => {});
+			await page.settle();
+			window.dispatchEvent(new window.Event('focus'));
+			await page.settle();
+		}
+		assert.equal(state.loaded.length, loads);
 	}));
 test('the booking form does not reload without an answer from the server or before sending', () =>
 	bookingForm(async ({ state, page, send, reloads }) => {

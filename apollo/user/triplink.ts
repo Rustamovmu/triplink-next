@@ -232,6 +232,26 @@ export const AGENTS: TypedDocumentNode<Result<PageResult<Member>>, { input: Inqu
 		}
 	}
 `;
+// The bookings of the traveler for one tour. The tour itself is left out, because the page already has it.
+export const TOUR_BOOKINGS: TypedDocumentNode<
+	Result<{
+		list: Pick<Booking, '_id' | 'bookingCode' | 'tourDateId' | 'numberOfPeople' | 'bookingStatus' | 'paymentStatus'>[];
+	}>,
+	{ input: Inquiry<{ tourId: string }> }
+> = gql`
+	query TOUR_BOOKINGS($input: MyBookingsInquiry!) {
+		result: getMyBookings(input: $input) {
+			list {
+				_id
+				bookingCode
+				tourDateId
+				numberOfPeople
+				bookingStatus
+				paymentStatus
+			}
+		}
+	}
+`;
 export const MY_BOOKINGS: TypedDocumentNode<
 	Result<PageResult<Booking>>,
 	{ input: Inquiry<{ bookingStatus?: BookingStatus; paymentStatus?: PaymentStatus; tourId?: string }> }
