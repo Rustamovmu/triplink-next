@@ -450,7 +450,8 @@ test('Apollo never refreshes permission errors and never retries expiry twice', 
 	const ctx = environment();
 	try {
 		const apollo = require('@apollo/client');
-		let refreshes = 0,
+		let memory = token(),
+			refreshes = 0,
 			cleared = 0;
 		for (const code of ['FORBIDDEN', 'CREDENTIAL_FORM_ERROR', 'ACCESS_TOKEN_EXPIRED']) {
 			ctx.calls.length = 0;
@@ -475,15 +476,16 @@ test('Apollo never refreshes permission errors and never retries expiry twice', 
 			const module = load('apollo/client.ts', {
 				react: { useMemo: (callback) => callback() },
 				'../libs/auth/token': {
-					getJwtToken: () => token(),
+					getJwtToken: () => memory,
 					tokenFresh: () => true,
 					tokenIdentity: (value) => JSON.parse(Buffer.from(value.split('.')[1], 'base64url')).sid,
 				},
 				'../libs/auth/runtime': {
-					ensureAccessToken: async () => token(),
+					ensureAccessToken: async () => memory,
 					refreshAccessToken: async () => {
 						refreshes++;
-						return token();
+						memory = token();
+						return memory;
 					},
 					clearAuthentication() {
 						cleared++;
@@ -498,6 +500,59 @@ test('Apollo never refreshes permission errors and never retries expiry twice', 
 		}
 		assert.equal(refreshes, 1);
 		assert.equal(cleared, 0);
+	} finally {
+		ctx.cleanup();
+	}
+});
+
+test('an expired operation uses the token that another request already renewed', async () => {
+	const ctx = environment();
+	try {
+		const apollo = require('@apollo/client');
+		const renewed = token('session', 1800);
+		let memory = token(),
+			refreshes = 0;
+		ctx.setResponse(async () => {
+			const expired = ctx.calls.length === 1;
+			memory = renewed; // Another request renews the token while this one is on its way.
+			return new Response(
+				JSON.stringify(
+					expired
+						? {
+								data: null,
+								errors: [
+									{ message: 'expired', extensions: { code: 'UNAUTHENTICATED', authCode: 'ACCESS_TOKEN_EXPIRED' } },
+								],
+						  }
+						: { data: { value: 'ok' } },
+				),
+				{ status: 200, headers: { 'Content-Type': 'application/json' } },
+			);
+		});
+		const module = load('apollo/client.ts', {
+			react: { useMemo: (callback) => callback() },
+			'../libs/auth/token': {
+				getJwtToken: () => memory,
+				tokenFresh: () => true,
+				tokenIdentity: (value) => JSON.parse(Buffer.from(value.split('.')[1], 'base64url')).sid,
+			},
+			'../libs/auth/runtime': {
+				ensureAccessToken: async () => memory,
+				refreshAccessToken: async () => {
+					refreshes++;
+					return memory;
+				},
+				clearAuthentication() {},
+				credentialFetch: fetch,
+			},
+		});
+		const client = module.initializeApollo();
+		const result = await client.query({ query: apollo.gql`query Protected { value }`, fetchPolicy: 'no-cache' });
+		assert.equal(result.data.value, 'ok');
+		assert.equal(refreshes, 0);
+		assert.equal(ctx.calls.length, 2);
+		assert.equal(ctx.calls[1].options.headers.authorization, `Bearer ${renewed}`);
+		client.stop();
 	} finally {
 		ctx.cleanup();
 	}
