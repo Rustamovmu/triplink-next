@@ -1,4 +1,5 @@
 const path = require('node:path');
+const { createRequire } = require('node:module');
 const frontend = path.resolve(__dirname, '..');
 const root = process.env.TRIPLINK_BACKEND_ROOT || path.resolve(frontend, '../trip-link');
 require(root + '/node_modules/ts-node').register({
@@ -15,7 +16,8 @@ require(root + '/node_modules/reflect-metadata');
 const { NestFactory } = require(root + '/node_modules/@nestjs/core');
 const { GraphQLSchemaBuilderModule, GraphQLSchemaFactory } = require(root + '/node_modules/@nestjs/graphql');
 const fs = require('fs');
-const { parse, validate, coerceInputValue } = require(root + '/node_modules/graphql');
+// Loaded by name, so that it is the same copy that the Nest packages use.
+const { parse, validate, validateInputValue } = createRequire(root + '/package.json')('graphql');
 (async () => {
 	const app = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, { logger: false });
 	try {
@@ -56,7 +58,7 @@ const { parse, validate, coerceInputValue } = require(root + '/node_modules/grap
 		const { validateSync } = require(root + '/node_modules/class-validator');
 		const fixtures = require('./contract-fixtures.cjs');
 		for (const [module, name, input] of fixtures) {
-			coerceInputValue(input, schema.getType(name), (_path, _value, error) => {
+			validateInputValue(input, schema.getType(name), (error) => {
 				errors++;
 				console.error(name, error.message);
 			});
