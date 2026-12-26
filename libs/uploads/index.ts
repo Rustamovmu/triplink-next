@@ -54,7 +54,7 @@ export async function uploadImages(files: File[], target: 'member' | 'tour' | 'a
 			(error) => error.extensions?.code === 'UNAUTHENTICATED' && error.extensions?.authCode !== 'ACCESS_TOKEN_EXPIRED',
 		)
 	)
-		clearAuthentication();
+		clearAuthentication('session');
 	if (result.errors?.length) throw new Error(errorMessage({ graphQLErrors: result.errors }));
 	if (!result.data) throw new Error('Upload failed');
 	return result.data.imagesUploader;

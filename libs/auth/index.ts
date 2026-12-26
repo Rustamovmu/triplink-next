@@ -1,5 +1,5 @@
 import { initializeApollo } from '../../apollo/client';
-import { memberVar, sessionVar, sessionErrorVar, socketVar } from '../../apollo/store';
+import { memberVar, sessionVar, sessionErrorVar, signedOutVar, socketVar } from '../../apollo/store';
 import { CURRENT_MEMBER, LOGIN, SIGNUP } from '../../apollo/user/triplink';
 import { AuthPayload, Member } from '../types/triplink';
 import { getJwtToken, setJwtToken, tokenClaims, tokenIdentity } from './token';
@@ -13,6 +13,7 @@ import {
 	refreshAccessToken,
 	startAuthRuntime,
 	setAuthPayloadHandler,
+	SignOutReason,
 } from './runtime';
 export { getJwtToken, setJwtToken } from './token';
 let generation = 0;
@@ -25,6 +26,7 @@ export function hydrateMember(member: Member) {
 	hydratedIdentity = tokenIdentity(getJwtToken());
 	sessionVar('authenticated');
 	sessionErrorVar('');
+	signedOutVar('');
 }
 export const updateStorage = ({ jwtToken }: { jwtToken: string }) => publishToken(jwtToken);
 export async function acceptAuth(payload: AuthPayload) {
@@ -71,7 +73,9 @@ export const signUp = async (nick: string, password: string, email = '', fullnam
 	if (!response.data?.result) throw new Error('Signup failed');
 	// The transport commits the new account while it still owns the cookie lock.
 };
-export function clearLocalSession() {
+export function clearLocalSession(reason: SignOutReason | '' = '') {
+	// Visitors and repeated notices of the same sign-out have no member here.
+	if (memberVar()) signedOutVar(reason);
 	generation++;
 	const current = generation;
 	setJwtToken('');
@@ -172,4 +176,5 @@ export async function refreshCurrentMember() {
 	if (current === generation && identity === tokenIdentity(getJwtToken())) hydrateMember(data.result);
 }
 export const updateUserInfo = (_token: string) => restoreSession(true);
+export { signOutReason } from './runtime';
 export { safeReturnUrl } from './returnUrl';

@@ -1,9 +1,9 @@
 import { useTranslation } from 'next-i18next';
 import React, { useEffect, ReactNode } from 'react';
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import { Alert, AlertTitle, Button, CircularProgress, Stack } from '@mui/material';
 import { useReactiveVar } from '@apollo/client';
-import { memberVar, sessionVar, sessionErrorVar } from '../../../apollo/store';
-import { restoreSession, clearLocalSession, synchronizeSession, safeReturnUrl } from '../../auth';
+import { memberVar, sessionVar, sessionErrorVar, signedOutVar } from '../../../apollo/store';
+import { restoreSession, clearLocalSession, synchronizeSession, safeReturnUrl, signOutReason } from '../../auth';
 import { Role } from '../../types/triplink';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -14,7 +14,7 @@ export function SessionBootstrap() {
 	const error = useReactiveVar(sessionErrorVar);
 	useEffect(() => {
 		void restoreSession();
-		const invalidate = () => clearLocalSession();
+		const invalidate = () => clearLocalSession(signOutReason());
 		const sync = () => {
 			void synchronizeSession();
 		};
@@ -28,6 +28,28 @@ export function SessionBootstrap() {
 	return status === 'error' ? (
 		<Alert severity="error" action={<Button onClick={() => void restoreSession(true)}>{t('Retry')}</Button>}>
 			{t(error, { defaultValue: error || t('Something went wrong!') })}
+		</Alert>
+	) : null;
+}
+// Stays until it is closed or somebody signs in, because the sign-out can happen while nobody looks at the page.
+export function SignedOutNotice() {
+	const { t } = useTranslation('common');
+	const router = useRouter();
+	const reason = useReactiveVar(signedOutVar);
+	const close = () => signedOutVar('');
+	return reason ? (
+		<Alert className="triplink-signed-out" severity="warning" onClose={close} closeText={t('Close')}>
+			<AlertTitle>{t('You were signed out.')}</AlertTitle>
+			{reason === 'account' ? (
+				t('This account is not available.')
+			) : (
+				<>
+					{t('Your session is unavailable. Please sign in again.')}{' '}
+					<Link href={{ pathname: '/account/join', query: { referrer: safeReturnUrl(router.asPath) } }} onClick={close}>
+						{t('Login')}
+					</Link>
+				</>
+			)}
 		</Alert>
 	) : null;
 }

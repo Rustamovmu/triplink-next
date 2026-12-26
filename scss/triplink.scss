@@ -3790,6 +3790,25 @@ html[lang='uz'] .triplink-search__date .MuiInput-root { margin-top: 8px; }
 }
 
 // AI and shared-chat launchers share placement; their transport and state stay independent.
+// The chat and its buttons are gone after a sign-out, so this can use the bottom of the window.
+.triplink-signed-out.MuiAlert-root {
+	position: fixed;
+	left: 24px;
+	bottom: 24px;
+	z-index: 1400;
+	max-width: 420px;
+	box-shadow: 0 12px 32px rgba(8, 39, 47, .22);
+	a {
+		font-weight: 700;
+		text-decoration: underline;
+	}
+	@media (max-width: 899px) {
+		left: 16px;
+		right: 16px;
+		bottom: max(16px, env(safe-area-inset-bottom));
+		max-width: none;
+	}
+}
 .triplink-chat-tools {
 	position: fixed;
 	right: 24px;

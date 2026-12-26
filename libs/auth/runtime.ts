@@ -102,6 +102,12 @@ const uuid = () => crypto.randomUUID();
 const locks = () =>
 	(navigator as Navigator & { locks?: { request<T>(name: string, callback: () => Promise<T>): Promise<T> } }).locks;
 export const authVersion = () => storage.get(versionKey);
+// 'account': blocked or suspended. 'session': ended on the server, for example from another device or by a new role.
+export type SignOutReason = 'account' | 'session';
+export const reasonFor = (code: unknown): SignOutReason =>
+	code === 'ACCOUNT_UNAVAILABLE' || code === 'FORBIDDEN' ? 'account' : 'session';
+// The reason is part of the shared version, so that the other tabs can show it too.
+export const signOutReason = () => (/^logout:(account|session):/.exec(authVersion())?.[1] ?? '') as SignOutReason | '';
 export function publishToken(token: string, broadcast = true) {
 	const previous = tokenIdentity(getJwtToken());
 	setJwtToken(token);
@@ -113,8 +119,8 @@ export function publishToken(token: string, broadcast = true) {
 	if (broadcast) channel?.postMessage({ kind: 'token', token, version: authVersion() });
 	if (previous !== tokenIdentity(token)) window.dispatchEvent(new Event('triplink:auth-change'));
 }
-export function clearAuthentication(broadcast = true) {
-	if (broadcast) newAuthVersion('logout');
+export function clearAuthentication(reason: SignOutReason | '' = '', broadcast = true) {
+	if (broadcast) newAuthVersion('logout', reason);
 	setJwtToken('');
 	recentToken = '';
 	recentTokenAt = 0;
@@ -137,12 +143,12 @@ export function startAuthRuntime() {
 				channel?.postMessage({ kind: 'token', token: getJwtToken(), version: authVersion() });
 			if (data.kind === 'token' && typeof data.token === 'string' && tokenFresh(data.token))
 				publishToken(data.token, false);
-			if (data.kind === 'logout') clearAuthentication(false);
+			if (data.kind === 'logout') clearAuthentication('', false);
 		};
 	}
 	window.addEventListener('storage', (event) => {
 		if (event.key === versionKey && event.newValue !== event.oldValue && memoryVersion !== event.newValue) {
-			if (event.newValue?.startsWith('logout:')) clearAuthentication(false);
+			if (event.newValue?.startsWith('logout:')) clearAuthentication('', false);
 			else {
 				setJwtToken('');
 				if (channel) channel.postMessage({ kind: 'request-token', version: authVersion() });
@@ -338,7 +344,8 @@ export function refreshAccessToken(force = false): Promise<string> {
 			try {
 				result = await authResponse(response);
 			} catch (error) {
-				if (version === authVersion() && error instanceof AuthRequestError && error.definitive) clearAuthentication();
+				if (version === authVersion() && error instanceof AuthRequestError && error.definitive)
+					clearAuthentication(reasonFor(error.code));
 				throw error;
 			}
 			if (version !== authVersion()) throw new AuthRequestError('STALE', 'Authentication changed while refreshing.');
@@ -351,7 +358,8 @@ export function refreshAccessToken(force = false): Promise<string> {
 		return typeof locks()?.request === 'function' ? locks()!.request('triplink-auth-cookie', rotate) : rotate();
 	})()
 		.catch((error) => {
-			if (version === authVersion() && error instanceof AuthRequestError && error.definitive) clearAuthentication();
+			if (version === authVersion() && error instanceof AuthRequestError && error.definitive)
+				clearAuthentication(reasonFor(error.code));
 			throw error;
 		})
 		.finally(() => {
@@ -362,8 +370,8 @@ export function refreshAccessToken(force = false): Promise<string> {
 export async function ensureAccessToken() {
 	return tokenFresh(getJwtToken()) ? getJwtToken() : refreshAccessToken();
 }
-export function newAuthVersion(kind: 'login' | 'logout' = 'login') {
-	storage.set(versionKey, kind + ':' + uuid());
+export function newAuthVersion(kind: 'login' | 'logout' = 'login', reason: SignOutReason | '' = '') {
+	storage.set(versionKey, `${kind}:${reason && reason + ':'}${uuid()}`);
 	storage.remove(pendingKey);
 }
 export async function sessionRequest(path: string, method = 'GET', body?: unknown) {
@@ -413,7 +421,7 @@ export async function sessionRequest(path: string, method = 'GET', body?: unknow
 		return await authResponse(response);
 	} catch (error) {
 		if (tokenIdentity(token) === tokenIdentity(getJwtToken()) && error instanceof AuthRequestError && error.definitive)
-			clearAuthentication();
+			clearAuthentication(reasonFor(error.code));
 		throw error;
 	}
 }

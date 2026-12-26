@@ -8,7 +8,7 @@ import { ApolloProvider } from '@apollo/client';
 import { useApollo } from '../apollo/client';
 import { appWithTranslation } from 'next-i18next';
 import nextI18nextConfig from '../next-i18next.config';
-import { SessionBootstrap } from '../libs/components/triplink/Session';
+import { SessionBootstrap, SignedOutNotice } from '../libs/components/triplink/Session';
 import { TourFavoritesProvider } from '../libs/components/triplink/TourFavorites';
 import { NavigationMemoryProvider } from '../libs/triplink/BrowsingMemoryProvider';
 import { regionalLocale } from '../libs/triplink/locale';
@@ -35,6 +35,7 @@ const App = ({ Component, pageProps }: AppProps) => {
 			<ThemeProvider theme={theme}>
 				<CssBaseline />
 				<SessionBootstrap />
+				<SignedOutNotice />
 				<TourFavoritesProvider>
 					<NavigationMemoryProvider>
 						<Component {...pageProps} />

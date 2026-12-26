@@ -165,7 +165,8 @@ function environment() {
 			ensureAccessToken: async () => ctx.token,
 			refreshAccessToken: async () => ctx.token,
 			AuthRequestError: Error,
-			clearAuthentication() {},
+			clearAuthentication: (reason) => (ctx.signedOut = reason),
+			reasonFor: load('libs/auth/runtime.ts', { './token': {} }).reasonFor,
 		},
 	});
 	const button = React.forwardRef(function TestButton(
@@ -493,6 +494,7 @@ test('typing refreshes are throttled, idle and remote indicators expire, and aut
 		assert.doesNotMatch(document.body.textContent, /Guide is typing/);
 		await ctx.frame('error', { code: 'FORBIDDEN', message: 'This account is not available' });
 		assert.equal(ctx.sockets[0].closed, true);
+		assert.equal(ctx.signedOut, 'account');
 		assert.equal(ctx.input().disabled, true);
 		assert.match(document.body.textContent, /Login again/);
 		assert.equal(

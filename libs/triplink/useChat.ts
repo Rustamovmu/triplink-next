@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { ensureAccessToken, refreshAccessToken, AuthRequestError, clearAuthentication } from '../auth/runtime';
+import {
+	ensureAccessToken,
+	refreshAccessToken,
+	AuthRequestError,
+	clearAuthentication,
+	reasonFor,
+} from '../auth/runtime';
 import { tokenIdentity } from '../auth/token';
 import { socketVar } from '../../apollo/store';
 import { ChatMember, ChatMessage, ChatPresence } from '../types/triplink';
@@ -201,7 +207,7 @@ export function useChat(memberId: string | undefined, token: string | null) {
 						setError(typeof data?.message === 'string' ? data.message : 'Chat error');
 						if (['UNAUTHENTICATED', 'FORBIDDEN'].includes(data?.code)) {
 							setDenied(true);
-							if (tokenIdentity(tokenRef.current ?? '') === sessionKey) clearAuthentication();
+							if (tokenIdentity(tokenRef.current ?? '') === sessionKey) clearAuthentication(reasonFor(data.code));
 							socket.close();
 						}
 				}

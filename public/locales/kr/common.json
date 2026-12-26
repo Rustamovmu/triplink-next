@@ -1028,6 +1028,7 @@
 	"A list is too long. Use up to 20 lines for languages, transportation and meals, up to 50 for services, and up to 100 characters per line.": "목록이 너무 깁니다. 언어, 교통, 식사는 최대 20줄, 포함·불포함 사항은 최대 50줄까지, 한 줄에 100자 이내로 입력해 주세요.",
 	"Some details are missing or not valid. Check them and try again.": "일부 정보가 없거나 올바르지 않습니다. 확인한 후 다시 시도해 주세요.",
 	"This username or provider account is already in use. Try another username or sign in again.": "이미 사용 중인 사용자 이름 또는 소셜 계정입니다. 다른 사용자 이름을 입력하거나 다시 로그인해 주세요.",
+	"You were signed out.": "로그아웃되었습니다.",
 	"This account is not available.": "이 계정은 사용할 수 없습니다.",
 	"Cannot complete a tour before all departures have ended.": "모든 출발 일정이 끝나기 전에는 투어를 완료할 수 없습니다.",
 	"Cannot complete a tour with unsettled bookings.": "처리되지 않은 예약이 있는 투어는 완료할 수 없습니다.",

@@ -1035,6 +1035,7 @@
 	"A list is too long. Use up to 20 lines for languages, transportation and meals, up to 50 for services, and up to 100 characters per line.": "A list is too long. Use up to 20 lines for languages, transportation and meals, up to 50 for services, and up to 100 characters per line.",
 	"Some details are missing or not valid. Check them and try again.": "Some details are missing or not valid. Check them and try again.",
 	"This username or provider account is already in use. Try another username or sign in again.": "This username or provider account is already in use. Try another username or sign in again.",
+	"You were signed out.": "You were signed out.",
 	"This account is not available.": "This account is not available.",
 	"Cannot complete a tour before all departures have ended.": "Cannot complete a tour before all departures have ended.",
 	"Cannot complete a tour with unsettled bookings.": "Cannot complete a tour with unsettled bookings.",

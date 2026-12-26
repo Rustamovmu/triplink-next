@@ -9,7 +9,13 @@ import {
 } from '@apollo/client';
 import createUploadLink from 'apollo-upload-client/public/createUploadLink.js';
 import { getJwtToken, tokenFresh, tokenIdentity } from '../libs/auth/token';
-import { clearAuthentication, credentialFetch, ensureAccessToken, refreshAccessToken } from '../libs/auth/runtime';
+import {
+	clearAuthentication,
+	credentialFetch,
+	ensureAccessToken,
+	reasonFor,
+	refreshAccessToken,
+} from '../libs/auth/runtime';
 let apolloClient: ApolloClient<NormalizedCacheObject> | undefined;
 function createApolloClient() {
 	const auth = new ApolloLink(
@@ -36,22 +42,18 @@ function createApolloClient() {
 							!!result.errors?.length &&
 							result.errors.every((error) => error.extensions?.authCode === 'ACCESS_TOKEN_EXPIRED');
 						const fail = (result: FetchResult) => {
-							if (
-								!entry &&
-								!!token &&
-								tokenIdentity(getJwtToken()) === tokenIdentity(token) &&
-								result.errors?.some((error) =>
-									[
-										'UNAUTHORIZED',
-										'SESSION_REVOKED',
-										'REFRESH_TOKEN_EXPIRED',
-										'SESSION_ABSOLUTE_EXPIRATION',
-										'REFRESH_TOKEN_REUSED',
-										'ACCOUNT_UNAVAILABLE',
-									].includes(String(error.extensions?.authCode)),
-								)
-							)
-								clearAuthentication();
+							const refused = result.errors?.find((error) =>
+								[
+									'UNAUTHORIZED',
+									'SESSION_REVOKED',
+									'REFRESH_TOKEN_EXPIRED',
+									'SESSION_ABSOLUTE_EXPIRATION',
+									'REFRESH_TOKEN_REUSED',
+									'ACCOUNT_UNAVAILABLE',
+								].includes(String(error.extensions?.authCode)),
+							);
+							if (!entry && !!token && tokenIdentity(getJwtToken()) === tokenIdentity(token) && refused)
+								clearAuthentication(reasonFor(refused.extensions?.authCode));
 						};
 						subscription = forward(operation).subscribe({
 							next: (result) => {
