@@ -246,6 +246,92 @@ test('the hint for a missing departure is translated', () => {
 	assert.ok(texts.every(Boolean));
 	assert.equal(new Set(texts).size, 3);
 });
+const othersText = 'Other open bookings of this traveler for this departure:';
+const othersReason = 'This can be intended, because travelers cannot add people to a booking.';
+// The notice of a card: its text without the list, and the lines of the list.
+const notice = (page, code) => {
+	const alert = page.card(code).querySelector('li')?.closest('[role="alert"]');
+	return alert && [alert.textContent, [...alert.querySelectorAll('li')].map((item) => item.textContent)];
+};
+test('agents see the other open bookings of a traveler on every request that they can confirm', () =>
+	environment(async ({ state, page, until }) => {
+		const paid = { _id: 'paid', bookingCode: 'PAID-ONE', numberOfPeople: 2 };
+		const otherOpenBookings = [
+			{ ...paid, bookingStatus: 'CONFIRMED', paymentStatus: 'PAID' },
+			{ ...paid, _id: 'more', bookingCode: 'MORE', bookingStatus: 'PENDING', paymentStatus: 'UNPAID' },
+		];
+		state.rows = [
+			booking('TL-SECOND', { otherOpenBookings }),
+			booking('TL-ALONE', { otherOpenBookings: [] }),
+			booking('TL-CONFIRMED', { bookingStatus: 'CONFIRMED', otherOpenBookings }),
+			booking('TL-LATE', { ...past, otherOpenBookings }),
+		];
+		await page.show('AGENT', 'BookingsPanel');
+		await page.settle();
+		const lines = ['PAID-ONE · 2 people · CONFIRMED / PAID', 'MORE · 2 people · PENDING / UNPAID'];
+		assert.deepEqual(notice(page, 'TL-SECOND'), [othersText + lines.join('') + othersReason, lines]);
+		for (const code of ['TL-ALONE', 'TL-CONFIRMED', 'TL-LATE'])
+			assert.equal(page.card(code).querySelector('[role="alert"]')?.textContent, undefined, code);
+		const card = page.card('TL-SECOND');
+		const alert = card.querySelector('[role="alert"]');
+		assert.ok(isBelow(alert, card.querySelector('dl')), 'below the details');
+		assert.ok(isBelow(page.field('Reason (3–500 characters)', card), alert), 'above the reason and the buttons');
+		await page.doubleClick(page.button('Confirm and reserve seats', card));
+		await until(() => page.texts().includes('Saved'), 'the answer');
+		assert.equal(state.requests.length, 1, 'the notice blocks nothing');
+	}));
+test('the notice about another open booking follows the decision of the agent', () =>
+	environment(async ({ state, page, until }) => {
+		const other = (code, values) => ({ ...booking(code, values), _id: code });
+		const rows = (values) => [
+			booking('TL-1', { ...values, otherOpenBookings: [other('TL-2')] }),
+			booking('TL-2', { otherOpenBookings: values.bookingStatus === 'REJECTED' ? [] : [other('TL-1', values)] }),
+		];
+		state.rows = rows({});
+		await page.show('AGENT', 'BookingsPanel');
+		await page.settle();
+		assert.deepEqual(notice(page, 'Booking reference TL-2')[1], ['TL-1 · 2 people · PENDING / UNPAID']);
+		const decide = async (values) => {
+			state.answer = () => {
+				state.rows = rows(values);
+			};
+			page.button(values.bookingStatus === 'REJECTED' ? 'Reject' : 'Confirm and reserve seats').click();
+			await until(() => page.texts().includes('Saved'), 'the answer');
+			await page.settle();
+			return notice(page, 'Booking reference TL-2')?.[1];
+		};
+		assert.deepEqual(await decide({ bookingStatus: 'CONFIRMED' }), ['TL-1 · 2 people · CONFIRMED / UNPAID']);
+		state.rows = rows({});
+		await page.choose('Payment status', 'UNPAID');
+		await until(() => page.button('Confirm and reserve seats', page.cards()[0] ?? document.body), 'pending again');
+		await page.choose('Reason (3–500 characters)', 'Booked twice');
+		assert.equal(await decide({ bookingStatus: 'REJECTED' }), undefined);
+	}));
+test('travelers and admins do not get the notice for agents', () =>
+	environment(async ({ state, page }) => {
+		state.rows = [booking('TL-1', { otherOpenBookings: [booking('TL-2')] })];
+		for (const type of ['USER', 'ADMIN']) {
+			await page.show(type, 'BookingsPanel', { admin: type === 'ADMIN' });
+			await page.settle();
+			assert.equal(page.cards().length, 1);
+			assert.deepEqual(page.texts(), [], type);
+		}
+	}));
+test('the list of agents asks for the other open bookings, and the notice is translated', () => {
+	const query = /export const AGENT_BOOKINGS:[^`]*`([^`]*)`/.exec(
+		fs.readFileSync('apollo/user/triplink.ts', 'utf8'),
+	)[1];
+	const fields = /otherOpenBookings {([^}]*)}/.exec(query)?.[1].trim().split(/\s+/);
+	assert.deepEqual(fields, ['_id', 'bookingCode', 'numberOfPeople', 'bookingStatus', 'paymentStatus']);
+	for (const text of [othersText, othersReason]) {
+		const texts = ['en', 'kr', 'uz'].map(
+			(locale) => JSON.parse(fs.readFileSync(`public/locales/${locale}/common.json`, 'utf8'))[text],
+		);
+		assert.equal(texts[0], text);
+		assert.ok(texts.every(Boolean));
+		assert.equal(new Set(texts).size, 3);
+	}
+});
 test('an unreachable server does not replace the booking list with an error', () =>
 	environment(async ({ state, page }) => {
 		state.rows = [booking('TL-1')];

@@ -1102,5 +1102,7 @@
 	"Without refunded bookings": "Puli qaytarilgan band qilishlarsiz",
 	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "To‘lovlar sinov tariqasida bajariladi. Bu summalar sayohatchilar to‘lagan pul bo‘lib, platforma daromadi emas.",
 	"You already have an open booking for this departure.": "Bu jo‘nash sanasi uchun sizda allaqachon ochiq band qilish bor.",
-	"Send another request only if you need more seats.": "Yangi so‘rovni faqat qo‘shimcha joy kerak bo‘lsa yuboring."
+	"Send another request only if you need more seats.": "Yangi so‘rovni faqat qo‘shimcha joy kerak bo‘lsa yuboring.",
+	"Other open bookings of this traveler for this departure:": "Bu sayohatchining shu jo‘nash sanasi uchun boshqa ochiq band qilishlari:",
+	"This can be intended, because travelers cannot add people to a booking.": "Bu ataylab qilingan bo‘lishi mumkin, chunki sayohatchi mavjud band qilishga odam qo‘sha olmaydi."
 }

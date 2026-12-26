@@ -435,6 +435,13 @@ export const AGENT_BOOKINGS: TypedDocumentNode<
 				completedAt
 				createdAt
 				updatedAt
+				otherOpenBookings {
+					_id
+					bookingCode
+					numberOfPeople
+					bookingStatus
+					paymentStatus
+				}
 				tourData {
 					_id
 					tourTitle

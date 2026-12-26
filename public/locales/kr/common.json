@@ -1086,5 +1086,7 @@
 	"Without refunded bookings": "환불된 예약 제외",
 	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "결제는 모의 처리됩니다. 이 금액은 여행자가 결제한 금액이며 플랫폼 수익이 아닙니다.",
 	"You already have an open booking for this departure.": "이 출발 일정에 이미 진행 중인 예약이 있습니다.",
-	"Send another request only if you need more seats.": "좌석이 더 필요한 경우에만 예약을 다시 요청하세요."
+	"Send another request only if you need more seats.": "좌석이 더 필요한 경우에만 예약을 다시 요청하세요.",
+	"Other open bookings of this traveler for this departure:": "이 여행자의 같은 출발 일정에 대한 다른 진행 중인 예약:",
+	"This can be intended, because travelers cannot add people to a booking.": "여행자는 기존 예약에 인원을 추가할 수 없으므로 의도한 예약일 수 있습니다."
 }

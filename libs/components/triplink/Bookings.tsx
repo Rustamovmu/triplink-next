@@ -25,12 +25,25 @@ import {
 	openDecisions,
 } from '../../../apollo/admin/triplink';
 import { memberVar } from '../../../apollo/store';
-import { Booking, BookingStatus, PaymentStatus, Tour, TourStatus, totalOf } from '../../types/triplink';
+import { Booking, BookingStatus, OpenBooking, PaymentStatus, Tour, TourStatus, totalOf } from '../../types/triplink';
 import { bookingActions, bookingCapacity } from '../../triplink/rules';
 import { CardActions, displayDate, Pager, QueryState, reloadIfRefused, useAction, useCardActions } from './Common';
 import { formatCurrency } from '../../triplink/locale';
 // Reasons that the API writes itself. The reasons of members are shown as they were written.
 const SYSTEM_REASONS = ['The tour was cancelled.', 'Expired unpaid booking after departure.'];
+function OpenBookings({ bookings }: { bookings: OpenBooking[] }) {
+	const { t } = useTranslation('common');
+	return (
+		<ul>
+			{bookings.map((booking) => (
+				<li key={booking._id}>
+					{booking.bookingCode} · {booking.numberOfPeople} {t('people')} · {t(booking.bookingStatus)} /{' '}
+					{t(booking.paymentStatus)}
+				</li>
+			))}
+		</ul>
+	);
+}
 export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => Promise<unknown> }) {
 	const { t, i18n } = useTranslation('common');
 
@@ -131,14 +144,7 @@ export function BookingForm({ tour, onChanged }: { tour: Tour; onChanged: () => 
 			{open.length > 0 && (
 				<Alert severity="info">
 					{t('You already have an open booking for this departure.')}
-					<ul>
-						{open.map((booking) => (
-							<li key={booking._id}>
-								{booking.bookingCode} · {booking.numberOfPeople} {t('people')} · {t(booking.bookingStatus)} /{' '}
-								{t(booking.paymentStatus)}
-							</li>
-						))}
-					</ul>
+					<OpenBookings bookings={open} />
 					{t('Send another request only if you need more seats.')}{' '}
 					<Link href="/mypage?category=myBookings">{t('My bookings')}</Link>
 				</Alert>
@@ -362,6 +368,13 @@ function BookingRow({
 							{t(
 								'The booked departure was moved or removed, so the agent can no longer confirm this booking. You can cancel it below.',
 							)}
+						</Alert>
+					)}
+					{acts.confirm && !!booking.otherOpenBookings?.length && (
+						<Alert severity="warning">
+							{t('Other open bookings of this traveler for this departure:')}
+							<OpenBookings bookings={booking.otherOpenBookings} />
+							{t('This can be intended, because travelers cannot add people to a booking.')}
 						</Alert>
 					)}
 					{(acts.cancel || acts.reject || acts.refund) && (

@@ -175,7 +175,10 @@ export interface Booking {
 	tourData: Tour | null;
 	agentData: Member | null;
 	userData: Member | null;
+	// Only in the list of agents.
+	otherOpenBookings?: OpenBooking[] | null;
 }
+export type OpenBooking = Pick<Booking, '_id' | 'bookingCode' | 'numberOfPeople' | 'bookingStatus' | 'paymentStatus'>;
 export interface ReviewInput {
 	bookingId: string;
 	reviewRating: number;

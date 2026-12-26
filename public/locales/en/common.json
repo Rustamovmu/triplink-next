@@ -1086,5 +1086,7 @@
 	"Without refunded bookings": "Without refunded bookings",
 	"Payments are simulated. These amounts are what travelers paid, not income of the platform.": "Payments are simulated. These amounts are what travelers paid, not income of the platform.",
 	"You already have an open booking for this departure.": "You already have an open booking for this departure.",
-	"Send another request only if you need more seats.": "Send another request only if you need more seats."
+	"Send another request only if you need more seats.": "Send another request only if you need more seats.",
+	"Other open bookings of this traveler for this departure:": "Other open bookings of this traveler for this departure:",
+	"This can be intended, because travelers cannot add people to a booking.": "This can be intended, because travelers cannot add people to a booking."
 }
